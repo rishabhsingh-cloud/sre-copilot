@@ -1,0 +1,247 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { chat, resetChat, type Diagnosis } from "../lib/api";
+
+// Minimal, dependency-free inline Markdown: **bold** and `code`. Newlines/bullets
+// are preserved by the bubble's white-space: pre-wrap. Enough to stop the model's
+// Markdown from showing up as literal ** and ` characters.
+function renderInline(text: string): ReactNode[] {
+  const out: ReactNode[] = [];
+  const re = /\*\*([^*]+)\*\*|`([^`]+)`/g;
+  let last = 0, m: RegExpExecArray | null, k = 0;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    if (m[1] !== undefined) out.push(<strong key={k++}>{m[1]}</strong>);
+    else out.push(<code key={k++} style={{ background: "#ecece8", borderRadius: 4, padding: "1px 4px", fontSize: 13 }}>{m[2]}</code>);
+    last = re.lastIndex;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
+const HEALTH: Record<string, string> = { ok: "#1f9d55", warn: "#d9a441", crit: "#d64545", idle: "#9aa0a6" };
+const SEVERITY: Record<string, { bg: string; text: string; label: string }> = {
+  ok: { bg: "#e7f5ec", text: "#0f5132", label: "healthy" },
+  watch: { bg: "#eef1fb", text: "#2b3a8c", label: "watch" },
+  warning: { bg: "#fdf3e0", text: "#7a5b12", label: "warning" },
+  critical: { bg: "#fbe9e9", text: "#7a1f1f", label: "critical" },
+};
+const EXAMPLES = ["Is anything down right now?", "Why is CommonAPI alerting?", "Is the GST platform healthy?"];
+const STORE_KEY = "sre.chat.v1";
+
+// Derive a single highlight token from a diagnosis. Map node names are hyphenated
+// topology names (ApiRouter-1-Prod, ARAP-App-1-Prod, Elasticsearch-Node-1-Prod) and
+// the map highlights any node whose name CONTAINS this lowercased substring.
+function highlightTerm(diag: Diagnosis): string {
+  const firstWord = (s: string) =>
+    (s || "").replace(/\(.*?\)/g, " ").trim().split(/[\s/,]+/)[0].toLowerCase();
+  // Prefer the agent-supplied infra node token (matches the map's node names).
+  if (diag.highlight && diag.highlight.length && diag.highlight[0].trim())
+    return diag.highlight[0].trim().toLowerCase();
+  if (diag.service_id && diag.service_id.trim()) return diag.service_id.trim().toLowerCase();
+  const path = diag.path || [];
+  const focal = path.find((p) => p.health === "crit") || path.find((p) => p.health === "warn") || path[0];
+  return focal ? firstWord(focal.label) : "";
+}
+
+type Msg =
+  | { role: "user"; text: string }
+  | { role: "assistant"; kind: "text"; text: string }
+  | { role: "assistant"; kind: "diagnosis"; diagnosis: Diagnosis };
+
+function DiagnosisCard({ diag }: { diag: Diagnosis }) {
+  const sev = SEVERITY[diag.severity] || SEVERITY.watch;
+  return (
+    <div>
+      <span style={{ background: sev.bg, color: sev.text, fontSize: 12, fontWeight: 600, padding: "3px 10px", borderRadius: 999 }}>{sev.label}</span>
+      <p style={{ fontSize: 15, lineHeight: 1.6, marginTop: 12 }}>{diag.summary}</p>
+
+      {diag.path?.length ? (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", margin: "12px 0" }}>
+          {diag.path.map((p, i) => (
+            <span key={i} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <span style={{ fontSize: 12, padding: "4px 9px", borderRadius: 8, border: `1.5px solid ${HEALTH[p.health] || "#ccc"}`, color: "#333" }}>{p.label}</span>
+              {i < diag.path.length - 1 ? <span style={{ color: "#bbb" }}>›</span> : null}
+            </span>
+          ))}
+        </div>
+      ) : null}
+
+      {diag.checked?.length ? (
+        <>
+          <div style={{ fontSize: 12, color: "#888", margin: "16px 0 4px" }}>What I checked</div>
+          {diag.checked.map((c, i) => (
+            <div key={i} style={{ display: "flex", gap: 8, padding: "6px 0", borderTop: "1px solid #f0f0ec" }}>
+              <span style={{ color: "#1f9d55" }}>✓</span>
+              <div><div style={{ fontSize: 14 }}>{c.title}</div>{c.detail ? <div style={{ fontSize: 13, color: "#666" }}>{c.detail}</div> : null}</div>
+            </div>
+          ))}
+        </>
+      ) : null}
+
+      {diag.recommended?.length ? (
+        <>
+          <div style={{ fontSize: 12, color: "#888", margin: "16px 0 4px" }}>Recommended</div>
+          {diag.recommended.map((r, i) => (
+            <div key={i} style={{ display: "flex", gap: 8, padding: "6px 0", borderTop: "1px solid #f0f0ec" }}>
+              <span style={{ color: "#2b3a8c" }}>→</span><div style={{ fontSize: 14 }}>{r}</div>
+            </div>
+          ))}
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+export default function Page() {
+  const [q, setQ] = useState("");
+  const [messages, setMessages] = useState<Msg[]>([]);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState("");
+  const [hydrated, setHydrated] = useState(false);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<HTMLIFrameElement | null>(null);
+
+  // Tell the map (iframe) to highlight a service by name (empty string clears it).
+  function highlightOnMap(term: string) {
+    // value = first token → glows the whole family via the map's substring highlight;
+    // focus = full term → the map word-matches it to the exact node and zooms (flyTo).
+    const t = (term || "").trim();
+    const value = t.split(/\s+/)[0] || "";
+    mapRef.current?.contentWindow?.postMessage({ type: "sre-highlight", value, focus: t }, "*");
+  }
+
+  // Load persisted transcript + session id once, on the client.
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        setMessages(Array.isArray(d.messages) ? d.messages : []);
+        setSessionId(d.sessionId ?? null);
+      }
+    } catch { /* ignore corrupt storage */ }
+    setHydrated(true);
+  }, []);
+
+  // Persist on every change (after hydration so we never clobber stored state with []).
+  useEffect(() => {
+    if (!hydrated) return;
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ messages, sessionId })); } catch { /* quota */ }
+  }, [messages, sessionId, hydrated]);
+
+  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, loading]);
+
+  async function send(question: string) {
+    const qq = question.trim();
+    if (!qq || loading) return;
+    setQ("");
+    setErr("");
+    setMessages((m) => [...m, { role: "user", text: qq }]);
+    setLoading(true);
+    try {
+      const { session_id, reply } = await chat(qq, sessionId);
+      setSessionId(session_id);
+      setMessages((m) => [...m, reply.kind === "diagnosis"
+        ? { role: "assistant", kind: "diagnosis", diagnosis: reply.diagnosis }
+        : { role: "assistant", kind: "text", text: reply.text }]);
+      if (reply.kind === "diagnosis") highlightOnMap(highlightTerm(reply.diagnosis));
+    } catch {
+      setErr("The agent request failed — check the backend logs and your ANTHROPIC_API_KEY.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function newChat() {
+    resetChat(sessionId);
+    setMessages([]);
+    setSessionId(null);
+    setErr("");
+    highlightOnMap("");
+  }
+
+  const empty = messages.length === 0;
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100vh" }}>
+      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
+        padding: "14px 20px", borderBottom: "1px solid #e6e6e3", background: "#fff" }}>
+        <div style={{ fontWeight: 600, fontSize: 16 }}>SRE Copilot</div>
+        <div style={{ fontSize: 13, color: "#1f9d55" }}>● live · ap-south-1</div>
+      </header>
+
+      <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
+        <aside style={{ width: 420, borderRight: "1px solid #e6e6e3", background: "#fff", display: "flex", flexDirection: "column", minHeight: 0 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 16px", borderBottom: "1px solid #f0f0ec" }}>
+            <span style={{ fontSize: 13, color: "#888" }}>Conversation</span>
+            <button onClick={newChat} disabled={empty && !sessionId}
+              style={{ fontSize: 12, padding: "4px 10px", borderRadius: 8, border: "1px solid #d9d9d6", background: "#fff", color: "#555", cursor: "pointer" }}>
+              New chat
+            </button>
+          </div>
+
+          <div style={{ flex: 1, overflowY: "auto", padding: 16, minHeight: 0 }}>
+            {empty ? (
+              <div style={{ fontSize: 14, color: "#777", lineHeight: 1.6 }}>
+                Ask a question and I'll diagnose it against live CloudWatch alarms, ELB target health and
+                EC2 status — then point you at the affected services on the map. I remember the conversation,
+                so follow-ups like “why?” or “what about the primary?” work. Read-only.
+              </div>
+            ) : null}
+
+            {messages.map((m, i) =>
+              m.role === "user" ? (
+                <div key={i} style={{ display: "flex", justifyContent: "flex-end", margin: "10px 0" }}>
+                  <div style={{ maxWidth: "85%", background: "#2b3a8c", color: "#fff", fontSize: 14, lineHeight: 1.5,
+                    padding: "8px 12px", borderRadius: "12px 12px 2px 12px" }}>{m.text}</div>
+                </div>
+              ) : (
+                <div key={i} style={{ margin: "10px 0" }}>
+                  <div style={{ background: "#f7f7f4", border: "1px solid #ecece8", borderRadius: "12px 12px 12px 2px", padding: "12px 14px" }}>
+                    {m.kind === "diagnosis"
+                      ? <DiagnosisCard diag={m.diagnosis} />
+                      : <div style={{ fontSize: 14, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{renderInline(m.text)}</div>}
+                  </div>
+                </div>
+              )
+            )}
+
+            {loading ? (
+              <div style={{ margin: "10px 0", fontSize: 13, color: "#999" }}>Diagnosing…</div>
+            ) : null}
+            {err ? <div style={{ marginTop: 12, color: "#7a1f1f", fontSize: 13 }}>{err}</div> : null}
+
+            {empty ? (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 16 }}>
+                {EXAMPLES.map((ex) => (
+                  <button key={ex} onClick={() => send(ex)}
+                    style={{ fontSize: 12, padding: "5px 10px", borderRadius: 999, border: "1px solid #d9d9d6", background: "#fff", color: "#333", cursor: "pointer" }}>{ex}</button>
+                ))}
+              </div>
+            ) : null}
+
+            <div ref={bottomRef} />
+          </div>
+
+          <div style={{ display: "flex", gap: 8, padding: 16, borderTop: "1px solid #f0f0ec" }}>
+            <input value={q} onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(q); } }}
+              placeholder="Ask… e.g. is anything down?"
+              style={{ flex: 1, padding: "9px 11px", borderRadius: 8, border: "1px solid #d9d9d6", fontSize: 14 }} />
+            <button onClick={() => send(q)} disabled={loading || !q.trim()}
+              style={{ padding: "0 14px", borderRadius: 8, border: "1px solid #c9c9c6", background: "#f2f2ef", cursor: loading ? "default" : "pointer" }}>
+              {loading ? "…" : "Send"}
+            </button>
+          </div>
+        </aside>
+
+        <main style={{ flex: 1, minWidth: 0 }}>
+          <iframe ref={mapRef} src="/reveal-map-live2.html" style={{ width: "100%", height: "100%", border: "none" }} title="Reveal Map" />
+        </main>
+      </div>
+    </div>
+  );
+}

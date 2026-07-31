@@ -1,0 +1,120 @@
+"""SRE agent on the Claude Agent SDK — runs on the Claude Max subscription (Opus 4.8).
+
+The raw Messages API caps a subscription token to Haiku; the Agent SDK uses the same
+subscription through Claude Code's sanctioned surface, which entitles Opus 4.8. So we
+re-host the agent here:
+
+  - our read-only AWS/New-Relic tools become an in-process SDK MCP server ("sre"),
+  - the CloudWatch MCP server is attached as a stdio subprocess ("cloudwatch"),
+  - built-in tools (Bash/Read/Write/…) are disabled — this agent is strictly read-only,
+  - it runs headless with tools auto-approved,
+  - `present_diagnosis` is a terminal tool whose INPUT is the structured diagnosis; we
+    capture that input from the streamed messages and return it to the UI unchanged.
+
+Tool logic and the system prompt are reused from `agent.py` so there is one source of truth.
+"""
+from __future__ import annotations
+
+import json
+import os
+
+# The bundled CLI must authenticate via the on-disk subscription login (Opus), NOT a
+# raw API key/token (which the API caps to Haiku). Strip them before any query runs.
+for _v in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+    os.environ.pop(_v, None)
+
+from claude_agent_sdk import (  # noqa: E402
+    AssistantMessage,
+    ClaudeAgentOptions,
+    ResultMessage,
+    TextBlock,
+    ToolUseBlock,
+    create_sdk_mcp_server,
+    query,
+    tool,
+)
+
+from . import agent  # reuse TOOLS (schemas), SYSTEM, _run_tool  # noqa: E402
+
+MODEL = os.getenv("ANTHROPIC_MODEL", "claude-opus-4-8")
+EFFORT = os.getenv("SRE_EFFORT", "high")
+_BACKEND = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_CW_CMD = os.path.join(_BACKEND, ".venv", "bin", "awslabs.cloudwatch-mcp-server")
+
+
+def _make_tool(spec: dict):
+    """Wrap one of agent.TOOLS as an SDK tool that calls the shared _run_tool()."""
+    name, desc, schema = spec["name"], spec["description"], spec["input_schema"]
+
+    async def handler(args, _name=name):
+        # present_diagnosis is terminal — its INPUT is the answer, captured from the
+        # message stream. The handler only needs to acknowledge the call.
+        if _name == "present_diagnosis":
+            return {"content": [{"type": "text", "text": "recorded"}]}
+        out = agent._run_tool(_name, args or {})
+        return {"content": [{"type": "text", "text": json.dumps(out, default=str)}]}
+
+    return tool(name, desc, schema)(handler)
+
+
+_SRE_SERVER = create_sdk_mcp_server(
+    name="sre", version="1.0.0", tools=[_make_tool(s) for s in agent.TOOLS])
+
+# CloudWatch MCP as a stdio subprocess managed by the SDK (replaces the custom bridge
+# for the SDK path). AWS creds come from the inherited ~/.aws profile.
+_MCP_SERVERS = {"sre": _SRE_SERVER}
+if os.getenv("ENABLE_CLOUDWATCH_MCP", "1") != "0" and os.path.exists(_CW_CMD):
+    _MCP_SERVERS["cloudwatch"] = {
+        "command": _CW_CMD,
+        "args": [],
+        "env": {"FASTMCP_LOG_LEVEL": "ERROR", "AWS_REGION": os.getenv("AWS_REGION", "ap-south-1")},
+    }
+
+# The SDK namespaces tools as mcp__<server>__<tool>; tell the model where things live.
+SDK_SYSTEM = agent.SYSTEM + """
+
+TOOL NAMESPACES (Agent SDK): your tools are prefixed by their server.
+- SRE tools -> mcp__sre__<name>: get_topology, list_firing_alarms, get_service_health, find_resource, get_metric, newrelic_nrql, present_diagnosis.
+- CloudWatch tools -> mcp__cloudwatch__<name>: get_active_alarms, get_alarm_history, get_metric_data, analyze_metric, describe_log_groups, analyze_log_group, execute_log_insights_query, and related. Use these where the guidance above says "cw_...".
+You have NO shell/file tools — reason only from these read-only tools."""
+
+_ALLOWED = ["mcp__sre__*", "mcp__cloudwatch__*"]
+
+
+async def run(question: str, resume: str | None = None) -> tuple[dict, str | None]:
+    """Run one turn on the Agent SDK. Returns (reply, sdk_session_id).
+
+    reply is {"kind":"diagnosis","diagnosis":{...}} or {"kind":"text","text":"..."}.
+    Pass the returned session id back as `resume` to continue the conversation.
+    """
+    opts = ClaudeAgentOptions(
+        model=MODEL,
+        system_prompt=SDK_SYSTEM,
+        mcp_servers=_MCP_SERVERS,
+        allowed_tools=_ALLOWED,
+        tools=[],                       # disable all built-in tools (read-only agent)
+        permission_mode="bypassPermissions",
+        effort=EFFORT,
+        max_turns=14,
+        resume=resume,
+    )
+
+    diagnosis: dict | None = None
+    result_text: str | None = None
+    session_id: str | None = resume
+
+    async for msg in query(prompt=question, options=opts):
+        if isinstance(msg, AssistantMessage):
+            for block in msg.content:
+                if isinstance(block, ToolUseBlock) and block.name.endswith("present_diagnosis"):
+                    diagnosis = dict(block.input)
+                elif isinstance(block, TextBlock):
+                    result_text = (result_text or "") + block.text
+        elif isinstance(msg, ResultMessage):
+            session_id = getattr(msg, "session_id", None) or session_id
+            if getattr(msg, "result", None):
+                result_text = msg.result
+
+    if diagnosis is not None:
+        return {"kind": "diagnosis", "diagnosis": diagnosis}, session_id
+    return {"kind": "text", "text": (result_text or "").strip() or "(no response)"}, session_id

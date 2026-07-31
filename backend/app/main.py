@@ -1,0 +1,123 @@
+"""FastAPI surface for the SRE copilot."""
+from __future__ import annotations
+
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+from fastapi import FastAPI, HTTPException, Response  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from pydantic import BaseModel  # noqa: E402
+
+from . import aws_signals, graph, sdk_agent, sessions, topology  # noqa: E402
+
+app = FastAPI(title="SRE Copilot", version="0.1.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[os.getenv("FRONTEND_ORIGIN", "http://localhost:3000")],
+    allow_methods=["*"], allow_headers=["*"],
+)
+
+
+class Ask(BaseModel):
+    question: str
+
+
+class Chat(BaseModel):
+    question: str
+    session_id: str | None = None
+
+
+@app.get("/topology")
+def get_topology():
+    """The stored graph the UI renders (stable — refreshed by the sync job, not per request)."""
+    return topology.load()
+
+
+@app.get("/health/{service_id}")
+def service_health(service_id: str):
+    """Raw live health for one service (bypasses the agent — handy for debugging / the graph overlay)."""
+    if not topology.service(service_id):
+        raise HTTPException(404, f"unknown service {service_id}")
+    sel = topology.selectors(service_id)
+    return {
+        "service_id": service_id,
+        "alarms": aws_signals.alarms_matching(sel["ips"]),
+        "target_health": aws_signals.target_health(sel["target_groups"]),
+        "instances": aws_signals.instance_status_by_ip(sel["ips"]),
+    }
+
+
+@app.get("/firing")
+def firing():
+    return {"firing": aws_signals.firing_alarms()}
+
+
+@app.get("/graph")
+def full_graph(live: bool = True):
+    """The full-fleet map imported from Graphify. With live=true (default), every real
+    node is annotated with current health from firing alarms + instance state."""
+    return graph.health_overlay() if live else graph.load()
+
+
+@app.get("/architecture")
+def architecture():
+    """Nested containment view (VPC -> platform -> AZ -> EC2 service) for Cytoscape,
+    with live health on each leaf."""
+    return graph.architecture()
+
+
+@app.get("/packing")
+def packing():
+    """Hierarchical data (root -> platform -> service) + real flows for the
+    circle-packing view, with live health and size metrics per service."""
+    return graph.packing()
+
+
+@app.get("/reveal-data")
+def reveal_data(response: Response):
+    """Live data in the Reveal Map's schema ({platforms, flows}) — consumed by the
+    friend's Reveal Map bundle via window.__resources.topoData."""
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    return graph.reveal_data()
+
+
+@app.post("/ask")
+async def ask(body: Ask):
+    """Single-shot NL question -> structured diagnosis (runs on the Agent SDK / Opus, legacy)."""
+    if not body.question.strip():
+        raise HTTPException(400, "empty question")
+    reply, _ = await sdk_agent.run(body.question, None)
+    if reply["kind"] == "diagnosis":
+        return reply["diagnosis"]
+    return {"severity": "watch", "summary": reply["text"], "path": [], "checked": [], "recommended": []}
+
+
+@app.post("/chat")
+async def chat(body: Chat):
+    """Multi-turn chat with memory (Agent SDK session resume, Opus via subscription).
+    Send `session_id` to continue a conversation (omit it to start one); the reply is
+    either a text turn or a structured diagnosis. Returns the session_id to reuse next turn."""
+    q = body.question.strip()
+    if not q:
+        raise HTTPException(400, "empty question")
+    sid = body.session_id or sessions.new_id()
+    reply, sdk_sid = await sdk_agent.run(q, sessions.sdk_session(sid))
+    if sdk_sid:
+        sessions.set_sdk_session(sid, sdk_sid)
+    return {"session_id": sid, "reply": reply}
+
+
+@app.post("/chat/reset")
+def chat_reset(body: Chat):
+    """Drop a conversation's server-side memory (frontend still clears its own transcript)."""
+    if body.session_id:
+        sessions.reset(body.session_id)
+    return {"ok": True}
+
+
+@app.get("/")
+def root():
+    return {"ok": True, "services": topology.service_ids()}

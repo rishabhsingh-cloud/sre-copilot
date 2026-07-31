@@ -1,0 +1,100 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "SreAgentObservabilityRead",
+      "Effect": "Allow",
+      "Action": [
+        "cloudwatch:DescribeAlarms",
+        "cloudwatch:DescribeAlarmsForMetric",
+        "cloudwatch:DescribeAlarmHistory",
+        "cloudwatch:GetMetricData",
+        "cloudwatch:GetMetricStatistics",
+        "cloudwatch:ListMetrics",
+        "cloudwatch:ListDashboards",
+        "cloudwatch:GetDashboard",
+        "logs:DescribeLogGroups",
+        "logs:DescribeLogStreams",
+        "logs:DescribeQueryDefinitions",
+        "logs:GetLogEvents",
+        "logs:FilterLogEvents",
+        "logs:StartQuery",
+        "logs:StopQuery",
+        "logs:GetQueryResults",
+        "logs:GetLogGroupFields",
+        "logs:GetLogRecord",
+        "xray:GetServiceGraph",
+        "xray:GetTraceSummaries",
+        "xray:BatchGetTraces",
+        "synthetics:DescribeCanaries",
+        "synthetics:GetCanaryRuns"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "SreAgentComputeAndNetworkRead",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:Describe*",
+        "elasticloadbalancing:Describe*",
+        "autoscaling:Describe*",
+        "ecs:List*",
+        "ecs:Describe*",
+        "eks:List*",
+        "eks:Describe*",
+        "lambda:List*",
+        "lambda:GetFunction",
+        "lambda:GetFunctionConfiguration",
+        "lambda:GetPolicy",
+        "route53:List*",
+        "route53:Get*",
+        "cloudfront:List*",
+        "cloudfront:Get*",
+        "acm:ListCertificates",
+        "acm:DescribeCertificate",
+        "wafv2:List*",
+        "wafv2:Get*"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "SreAgentFlowLogsRead",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:ListBucket"],
+      "Resource": [
+        "arn:aws:s3:::miplflowlog", "arn:aws:s3:::miplflowlog/*",
+        "arn:aws:s3:::proapilog1", "arn:aws:s3:::proapilog1/*",
+        "arn:aws:s3:::ipseclog", "arn:aws:s3:::ipseclog/*"
+      ]
+    },
+    {
+      "Sid": "SreAgentDataAndMessagingRead",
+      "Effect": "Allow",
+      "Action": [
+        "rds:Describe*",
+        "elasticache:Describe*",
+        "dynamodb:ListTables",
+        "dynamodb:DescribeTable",
+        "dynamodb:DescribeTimeToLive",
+        "elasticfilesystem:DescribeFileSystems",
+        "elasticfilesystem:DescribeMountTargets",
+        "redshift:DescribeClusters",
+        "sns:List*",
+        "sns:GetTopicAttributes",
+        "sns:GetSubscriptionAttributes",
+        "sqs:ListQueues",
+        "sqs:GetQueueAttributes",
+        "sqs:ListQueueTags",
+        "kinesis:List*",
+        "kinesis:DescribeStreamSummary",
+        "kafka:List*",
+        "kafka:Describe*",
+        "events:List*",
+        "events:DescribeRule",
+        "states:List*",
+        "states:Describe*"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

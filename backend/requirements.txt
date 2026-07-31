@@ -1,0 +1,14 @@
+# Floors, not pins: lets pip pick the newest release that ships a prebuilt
+# wheel for your Python (3.14). Pinning older versions forces a Rust source
+# build of pydantic-core, which fails without a compiler.
+fastapi>=0.118
+uvicorn[standard]>=0.36
+boto3>=1.40
+anthropic>=0.69
+python-dotenv>=1.1
+pydantic>=2.12
+httpx>=0.27
+# MCP + agent runtime
+mcp>=1.28
+awslabs.cloudwatch-mcp-server>=0.1.5
+claude-agent-sdk>=0.2.126

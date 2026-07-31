@@ -1,0 +1,3947 @@
+{
+  "meta": {
+    "source": "live \u2014 AWS CloudWatch (health/alarms) + EC2 (instances) + VPC Flow Logs (connections)",
+    "region": "ap-south-1",
+    "account": "937341224138",
+    "grouping_levels": [
+      "environment",
+      "platform",
+      "role",
+      "service"
+    ],
+    "health_values": [
+      "ok",
+      "warn",
+      "crit",
+      "idle"
+    ],
+    "counts": {
+      "platforms": 9,
+      "services": 92,
+      "flows": 393
+    },
+    "note": "Nest however the design needs \u2014 each service carries environment/platform/role so you can group by any of them. Flows reference services by `name`."
+  },
+  "platforms": [
+    {
+      "name": "API Routing & Shared Services",
+      "worst_health": "ok",
+      "service_count": 8,
+      "services": [
+        {
+          "name": "Redis-Server-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "database",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "c5a.2xlarge",
+          "vcpu": 8,
+          "traffic_bytes": 19935581,
+          "connections": 6555,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Redis-QA-GovtApiTest-Vanilla",
+          "health": "ok",
+          "environment": "qa",
+          "role": "database",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "t3a.medium",
+          "vcpu": 1,
+          "traffic_bytes": 2390841,
+          "connections": 146,
+          "alarms_firing": 0
+        },
+        {
+          "name": "ApiRouter-1-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "infra/edge",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "c6a.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 1333230655,
+          "connections": 41673,
+          "alarms_firing": 0
+        },
+        {
+          "name": "ApiRouter-2-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "infra/edge",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "c6a.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 1293068387,
+          "connections": 41453,
+          "alarms_firing": 0
+        },
+        {
+          "name": "QA-PhpRouting-Router",
+          "health": "ok",
+          "environment": "qa",
+          "role": "infra/edge",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "t2.medium",
+          "vcpu": 1,
+          "traffic_bytes": 124217077,
+          "connections": 295,
+          "alarms_firing": 0
+        },
+        {
+          "name": "FTP-Microservices-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "other",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "m6g.large",
+          "vcpu": 2,
+          "traffic_bytes": 646131146,
+          "connections": 9512,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Notification-Service-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "other",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t4g.medium",
+          "vcpu": 1,
+          "traffic_bytes": 6513238,
+          "connections": 1048,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Utils-Service",
+          "health": "ok",
+          "environment": "unlabeled",
+          "role": "other",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t4g.large",
+          "vcpu": 2,
+          "traffic_bytes": 7279170,
+          "connections": 98,
+          "alarms_firing": 0
+        }
+      ]
+    },
+    {
+      "name": "ARAP & PostgreSQL",
+      "worst_health": "ok",
+      "service_count": 8,
+      "services": [
+        {
+          "name": "ARAP-PSQL-Master-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "database",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "c6a.4xlarge",
+          "vcpu": 16,
+          "traffic_bytes": 2879448226,
+          "connections": 86553,
+          "alarms_firing": 0
+        },
+        {
+          "name": "ARAP-PSQL-Replica-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "database",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "c6a.2xlarge",
+          "vcpu": 8,
+          "traffic_bytes": 39582822,
+          "connections": 107,
+          "alarms_firing": 0
+        },
+        {
+          "name": "ARAP-App-1-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "app",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "c6g.4xlarge",
+          "vcpu": 16,
+          "traffic_bytes": 1051369643,
+          "connections": 8723,
+          "alarms_firing": 0
+        },
+        {
+          "name": "ARAP-App-2-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "app",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "c6g.2xlarge",
+          "vcpu": 8,
+          "traffic_bytes": 151587231,
+          "connections": 405,
+          "alarms_firing": 0
+        },
+        {
+          "name": "ARAP-Import-Consumers-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "worker",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "t3a.large",
+          "vcpu": 2,
+          "traffic_bytes": 49128026,
+          "connections": 12351,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Prefect-PSQL-Master-NoticeDB-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "database",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "c6a.4xlarge",
+          "vcpu": 16,
+          "traffic_bytes": 357519785,
+          "connections": 1101,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Postgres-ApiLimits-RedisRouter-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "database",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "t3.medium",
+          "vcpu": 1,
+          "traffic_bytes": 95622682,
+          "connections": 1496,
+          "alarms_firing": 0
+        },
+        {
+          "name": "PSQL-MiBlogs-SalesDB",
+          "health": "ok",
+          "environment": "unlabeled",
+          "role": "database",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "c6g.large",
+          "vcpu": 2,
+          "traffic_bytes": 37023265,
+          "connections": 2486,
+          "alarms_firing": 0
+        }
+      ]
+    },
+    {
+      "name": "AutoTax Platform (Mongo v3)",
+      "worst_health": "ok",
+      "service_count": 4,
+      "services": [
+        {
+          "name": "Autotax-MongoDB-v3-Replica2-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "database",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "r5a.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 10670226,
+          "connections": 4006,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Autotax-MongoDB-v3-Replica1-QA",
+          "health": "ok",
+          "environment": "qa",
+          "role": "database",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "r5a.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 16047054,
+          "connections": 6049,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Autotax-App-QA-Preprod",
+          "health": "ok",
+          "environment": "preprod",
+          "role": "app",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "r5a.large",
+          "vcpu": 2,
+          "traffic_bytes": 4893254,
+          "connections": 1264,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Autotax-Pro-1-App-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "app",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t3a.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 69387432,
+          "connections": 6211,
+          "alarms_firing": 0
+        }
+      ]
+    },
+    {
+      "name": "Data Platform & Messaging",
+      "worst_health": "ok",
+      "service_count": 14,
+      "services": [
+        {
+          "name": "RabbitMQ-Server-ProdQA",
+          "health": "ok",
+          "environment": "qa",
+          "role": "messaging",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "c5a.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 11943709,
+          "connections": 5621,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Debezium-Kafka-Monstache-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "messaging",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t3.medium",
+          "vcpu": 1,
+          "traffic_bytes": 4265176,
+          "connections": 302,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Tools-LabelStudio-RedPanda",
+          "health": "ok",
+          "environment": "unlabeled",
+          "role": "messaging",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "c5.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 24336964,
+          "connections": 65,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Redpanda-Kafka-QA",
+          "health": "ok",
+          "environment": "qa",
+          "role": "messaging",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "t3.large",
+          "vcpu": 2,
+          "traffic_bytes": 57966,
+          "connections": 23,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Redpanda-Broker-1-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "messaging",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t3.large",
+          "vcpu": 2,
+          "traffic_bytes": 590804379,
+          "connections": 242642,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Redpanda-Broker-2-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "messaging",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t3.large",
+          "vcpu": 2,
+          "traffic_bytes": 970652886,
+          "connections": 169914,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Reco-ScriptServer-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "worker",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "m5a.8xlarge",
+          "vcpu": 32,
+          "traffic_bytes": 275954258,
+          "connections": 65735,
+          "alarms_firing": 0
+        },
+        {
+          "name": "DataRetrieval-Scripts-1-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "worker",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "c5a.8xlarge",
+          "vcpu": 32,
+          "traffic_bytes": 5678175086,
+          "connections": 876594,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Prefect-Server-1-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "app",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "c6a.2xlarge",
+          "vcpu": 8,
+          "traffic_bytes": 194684184,
+          "connections": 497,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Prefect-ReportWorkpool-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "worker",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "m6a.2xlarge",
+          "vcpu": 8,
+          "traffic_bytes": 53400,
+          "connections": 23,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Prefect-DataRetrieval-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "worker",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "m6a.2xlarge",
+          "vcpu": 8,
+          "traffic_bytes": 1275555,
+          "connections": 105,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Prefect-RecoJobWorkpool-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "worker",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "c6a.8xlarge",
+          "vcpu": 32,
+          "traffic_bytes": 68443485,
+          "connections": 6157,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Prefect-Server-2-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "app",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "c6a.2xlarge",
+          "vcpu": 8,
+          "traffic_bytes": 152079363,
+          "connections": 486,
+          "alarms_firing": 0
+        },
+        {
+          "name": "DataRetrieval-Scripts-2-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "worker",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t3.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 10561300,
+          "connections": 2022,
+          "alarms_firing": 0
+        }
+      ]
+    },
+    {
+      "name": "GST & Routing Spine",
+      "worst_health": "warn",
+      "service_count": 10,
+      "services": [
+        {
+          "name": "GST-MongoDB-v6-NoticeDB-Replica1",
+          "health": "warn",
+          "environment": "unlabeled",
+          "role": "database",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "c5a.8xlarge",
+          "vcpu": 32,
+          "traffic_bytes": 329090106,
+          "connections": 28830,
+          "alarms_firing": 1
+        },
+        {
+          "name": "GST-MongoDB-v6-NoticeDB-Replica2",
+          "health": "ok",
+          "environment": "unlabeled",
+          "role": "database",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "c5a.8xlarge",
+          "vcpu": 32,
+          "traffic_bytes": 299638893,
+          "connections": 29085,
+          "alarms_firing": 0
+        },
+        {
+          "name": "GST-Backend-Consumers-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "worker",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "m6a.2xlarge",
+          "vcpu": 8,
+          "traffic_bytes": 59759464,
+          "connections": 15411,
+          "alarms_firing": 0
+        },
+        {
+          "name": "GST-Centrifugo-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "messaging",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t2.medium",
+          "vcpu": 1,
+          "traffic_bytes": 50256,
+          "connections": 24,
+          "alarms_firing": 0
+        },
+        {
+          "name": "GST-Backend-App-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "app",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "m5.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 122239210,
+          "connections": 11327,
+          "alarms_firing": 0
+        },
+        {
+          "name": "GST-AIAgents",
+          "health": "ok",
+          "environment": "unlabeled",
+          "role": "other",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "t3.small",
+          "vcpu": 1,
+          "traffic_bytes": 0,
+          "connections": 0,
+          "alarms_firing": 0
+        },
+        {
+          "name": "GST-Backend-App-Prod 2",
+          "health": "idle",
+          "environment": "prod",
+          "role": "app",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "m5.large",
+          "vcpu": 2,
+          "traffic_bytes": 0,
+          "connections": 0,
+          "alarms_firing": 0
+        },
+        {
+          "name": "GST-Backend-Import-Consumer",
+          "health": "ok",
+          "environment": "unlabeled",
+          "role": "worker",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "m6a.2xlarge",
+          "vcpu": 8,
+          "traffic_bytes": 45322817,
+          "connections": 15488,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Notice-Worker-1-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "worker",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "c6a.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 725501,
+          "connections": 48,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Notice-App-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "app",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "c6a.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 14054248,
+          "connections": 1968,
+          "alarms_firing": 0
+        }
+      ]
+    },
+    {
+      "name": "Infra, DevOps & Exposure",
+      "worst_health": "ok",
+      "service_count": 18,
+      "services": [
+        {
+          "name": "Network-CiscoRouter-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "infra/edge",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t2.medium",
+          "vcpu": 1,
+          "traffic_bytes": 15641889,
+          "connections": 7351,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Infra-SFTPServer-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "infra/edge",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "c5.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 0,
+          "connections": 0,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Infra-VPNServer-SelfHosted",
+          "health": "ok",
+          "environment": "unlabeled",
+          "role": "infra/edge",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t3a.medium",
+          "vcpu": 1,
+          "traffic_bytes": 5548244,
+          "connections": 4009,
+          "alarms_firing": 0
+        },
+        {
+          "name": "GitLab-Runner-Frontend-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "infra/edge",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "m5a.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 34254268,
+          "connections": 142,
+          "alarms_firing": 0
+        },
+        {
+          "name": "GitLab-Server",
+          "health": "ok",
+          "environment": "unlabeled",
+          "role": "infra/edge",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t3a.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 40714752,
+          "connections": 770,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Infra-JumpServer-DevOps",
+          "health": "ok",
+          "environment": "unlabeled",
+          "role": "infra/edge",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t2.small",
+          "vcpu": 1,
+          "traffic_bytes": 2031350,
+          "connections": 36,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Infra-JumpServer-Developer",
+          "health": "ok",
+          "environment": "dev",
+          "role": "infra/edge",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t2.micro",
+          "vcpu": 1,
+          "traffic_bytes": 0,
+          "connections": 0,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Vanilla-ApiProxy-2-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "app",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t3a.medium",
+          "vcpu": 1,
+          "traffic_bytes": 90008340,
+          "connections": 4055,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Vanilla-ApiProxy-3-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "app",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t3a.medium",
+          "vcpu": 1,
+          "traffic_bytes": 2887521,
+          "connections": 496,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Vanilla-ApiProxy-1-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "app",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t3a.medium",
+          "vcpu": 1,
+          "traffic_bytes": 20973227,
+          "connections": 3979,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Vanilla-Proxy-Sandbox",
+          "health": "ok",
+          "environment": "sandbox",
+          "role": "app",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "t2.small",
+          "vcpu": 1,
+          "traffic_bytes": 1838047,
+          "connections": 487,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Vanilla-CodeServer-Sandbox",
+          "health": "ok",
+          "environment": "sandbox",
+          "role": "app",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t2.medium",
+          "vcpu": 1,
+          "traffic_bytes": 2690799,
+          "connections": 2439,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Vanilla-CodeServer-1-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "app",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "r5.large",
+          "vcpu": 2,
+          "traffic_bytes": 79161372,
+          "connections": 12982,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Vanilla-CodeServer-2-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "app",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "r5.large",
+          "vcpu": 2,
+          "traffic_bytes": 75634320,
+          "connections": 12802,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Vanilla-CodeServer-3-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "app",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "r5.large",
+          "vcpu": 2,
+          "traffic_bytes": 76109037,
+          "connections": 11894,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Vanilla-DNSServer-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "infra/edge",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t2.small",
+          "vcpu": 1,
+          "traffic_bytes": 204776,
+          "connections": 117,
+          "alarms_firing": 0
+        },
+        {
+          "name": "CommonAPI-Vanilla-TestServer-QA",
+          "health": "ok",
+          "environment": "qa",
+          "role": "app",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t4g.medium",
+          "vcpu": 1,
+          "traffic_bytes": 2791776,
+          "connections": 8110,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Vanilla-CodeServer-4-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "app",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "r5.large",
+          "vcpu": 2,
+          "traffic_bytes": 77103716,
+          "connections": 16365,
+          "alarms_firing": 0
+        }
+      ]
+    },
+    {
+      "name": "Internet-Facing Load Balancers",
+      "worst_health": "ok",
+      "service_count": 6,
+      "services": [
+        {
+          "name": "Logging-DSC-AuditService",
+          "health": "ok",
+          "environment": "unlabeled",
+          "role": "observability",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "c6a.2xlarge",
+          "vcpu": 8,
+          "traffic_bytes": 298695817,
+          "connections": 261489,
+          "alarms_firing": 0
+        },
+        {
+          "name": "WebPortal-ApiPortal-Sandbox",
+          "health": "ok",
+          "environment": "sandbox",
+          "role": "app",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "t2.medium",
+          "vcpu": 1,
+          "traffic_bytes": 162324,
+          "connections": 102,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Website-BlogBackend-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "app",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "r5.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 124070372,
+          "connections": 39480,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Website-MastersIndia",
+          "health": "ok",
+          "environment": "unlabeled",
+          "role": "other",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "m6a.large",
+          "vcpu": 2,
+          "traffic_bytes": 98205741,
+          "connections": 69,
+          "alarms_firing": 0
+        },
+        {
+          "name": "MastersImport-Frontend",
+          "health": "ok",
+          "environment": "unlabeled",
+          "role": "app",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "c5a.large",
+          "vcpu": 2,
+          "traffic_bytes": 742360,
+          "connections": 49,
+          "alarms_firing": 0
+        },
+        {
+          "name": "MastersImport-App-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "app",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t2.large",
+          "vcpu": 2,
+          "traffic_bytes": 159328,
+          "connections": 47,
+          "alarms_firing": 0
+        }
+      ]
+    },
+    {
+      "name": "MongoDB & CommonAPI",
+      "worst_health": "warn",
+      "service_count": 17,
+      "services": [
+        {
+          "name": "Autotax-MongoDB-v3-Primary-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "database",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "r5a.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 45559730,
+          "connections": 7878,
+          "alarms_firing": 0
+        },
+        {
+          "name": "CommonAPI-MongoDB-v6-Primary",
+          "health": "warn",
+          "environment": "unlabeled",
+          "role": "database",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "c6a.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 726280905,
+          "connections": 426418,
+          "alarms_firing": 1
+        },
+        {
+          "name": "CommonAPI-MongoDB-v6-Replica2",
+          "health": "warn",
+          "environment": "unlabeled",
+          "role": "database",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "c6a.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 230478454,
+          "connections": 245767,
+          "alarms_firing": 1
+        },
+        {
+          "name": "CommonAPI-MongoDB-v6-Replica1",
+          "health": "warn",
+          "environment": "unlabeled",
+          "role": "database",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "c6a.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 353287401,
+          "connections": 241952,
+          "alarms_firing": 2
+        },
+        {
+          "name": "CommonAPI-App-1-Prod",
+          "health": "warn",
+          "environment": "prod",
+          "role": "app",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t3a.large",
+          "vcpu": 2,
+          "traffic_bytes": 98891740,
+          "connections": 36800,
+          "alarms_firing": 3
+        },
+        {
+          "name": "CommonAPI-App-2-Prod",
+          "health": "warn",
+          "environment": "prod",
+          "role": "app",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "t3a.large",
+          "vcpu": 2,
+          "traffic_bytes": 90601781,
+          "connections": 38455,
+          "alarms_firing": 3
+        },
+        {
+          "name": "EDOC-MongoDB-v6-Replica1",
+          "health": "ok",
+          "environment": "unlabeled",
+          "role": "database",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "r6a.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 155801703,
+          "connections": 7888,
+          "alarms_firing": 0
+        },
+        {
+          "name": "EDOC-MongoDB-v6-Primary",
+          "health": "ok",
+          "environment": "unlabeled",
+          "role": "database",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "r6a.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 580312957,
+          "connections": 8335,
+          "alarms_firing": 0
+        },
+        {
+          "name": "EDOC-MongoDB-v6-Replica2",
+          "health": "ok",
+          "environment": "unlabeled",
+          "role": "database",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "r6a.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 330444674,
+          "connections": 7913,
+          "alarms_firing": 0
+        },
+        {
+          "name": "EDOC-App-1-Prod",
+          "health": "warn",
+          "environment": "prod",
+          "role": "app",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "c6a.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 765979516,
+          "connections": 56848,
+          "alarms_firing": 1
+        },
+        {
+          "name": "EDOC-App-2-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "app",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "c6a.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 765778700,
+          "connections": 57676,
+          "alarms_firing": 0
+        },
+        {
+          "name": "EDOC-App-3-AutoScale-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "app",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "c6a.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 0,
+          "connections": 0,
+          "alarms_firing": 0
+        },
+        {
+          "name": "GST-MongoDB-v6-NoticeDB-Primary",
+          "health": "warn",
+          "environment": "unlabeled",
+          "role": "database",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "c5a.8xlarge",
+          "vcpu": 32,
+          "traffic_bytes": 1520503246,
+          "connections": 47200,
+          "alarms_firing": 2
+        },
+        {
+          "name": "MongoDB-v6-QA-Sandbox",
+          "health": "ok",
+          "environment": "sandbox",
+          "role": "database",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "c6a.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 4366813,
+          "connections": 4203,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Vanilla-MongoDB-v6-Primary",
+          "health": "warn",
+          "environment": "unlabeled",
+          "role": "database",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "m4.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 1651457810,
+          "connections": 36171,
+          "alarms_firing": 1
+        },
+        {
+          "name": "Vanilla-MongoDB-v6-Replica1",
+          "health": "ok",
+          "environment": "unlabeled",
+          "role": "database",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "m4.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 696385212,
+          "connections": 9531,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Vanilla-MongoDB-v6-Replica2",
+          "health": "warn",
+          "environment": "unlabeled",
+          "role": "database",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "m4.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 780504370,
+          "connections": 9484,
+          "alarms_firing": 1
+        }
+      ]
+    },
+    {
+      "name": "Observability & Analytics",
+      "worst_health": "warn",
+      "service_count": 7,
+      "services": [
+        {
+          "name": "ELK-Kibana-AppMetricLogs-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "observability",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "c5a.2xlarge",
+          "vcpu": 8,
+          "traffic_bytes": 5985175854,
+          "connections": 3168,
+          "alarms_firing": 0
+        },
+        {
+          "name": "MongoDB-Audit",
+          "health": "ok",
+          "environment": "unlabeled",
+          "role": "database",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "t3a.large",
+          "vcpu": 2,
+          "traffic_bytes": 32404996,
+          "connections": 3701,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Elasticsearch-Node-1-Prod",
+          "health": "warn",
+          "environment": "prod",
+          "role": "observability",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "c6a.4xlarge",
+          "vcpu": 16,
+          "traffic_bytes": 78040289,
+          "connections": 24703,
+          "alarms_firing": 1
+        },
+        {
+          "name": "Elasticsearch-Node-2-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "observability",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "c6a.4xlarge",
+          "vcpu": 16,
+          "traffic_bytes": 65858751,
+          "connections": 17405,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Audit-ClickhouseDB-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "database",
+          "availability_zone": "ap-south-1b",
+          "instance_type": "t3a.large",
+          "vcpu": 2,
+          "traffic_bytes": 25083781,
+          "connections": 222,
+          "alarms_firing": 0
+        },
+        {
+          "name": "Metabase-DB-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "database",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t3.large",
+          "vcpu": 2,
+          "traffic_bytes": 48500,
+          "connections": 22,
+          "alarms_firing": 0
+        },
+        {
+          "name": "MI-WatchTower-Prod",
+          "health": "ok",
+          "environment": "prod",
+          "role": "observability",
+          "availability_zone": "ap-south-1a",
+          "instance_type": "t3.xlarge",
+          "vcpu": 4,
+          "traffic_bytes": 204192876,
+          "connections": 3281,
+          "alarms_firing": 0
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "from": "DataRetrieval-Scripts-1-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 44,
+      "bytes": 3965271841,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "ApiRouter-1-Prod",
+      "to": "ARAP-PSQL-Master-Prod",
+      "connections": 38517,
+      "bytes": 949878885,
+      "port": "5432/tcp"
+    },
+    {
+      "from": "ApiRouter-2-Prod",
+      "to": "ARAP-PSQL-Master-Prod",
+      "connections": 38179,
+      "bytes": 936369127,
+      "port": "5432/tcp"
+    },
+    {
+      "from": "ARAP-App-1-Prod",
+      "to": "ARAP-PSQL-Master-Prod",
+      "connections": 1009,
+      "bytes": 907833364,
+      "port": "5432/tcp"
+    },
+    {
+      "from": "DataRetrieval-Scripts-1-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Primary",
+      "connections": 2740,
+      "bytes": 774144364,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Vanilla-MongoDB-v6-Replica2",
+      "to": "Vanilla-MongoDB-v6-Primary",
+      "connections": 208,
+      "bytes": 769979708,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Vanilla-MongoDB-v6-Replica1",
+      "to": "Vanilla-MongoDB-v6-Primary",
+      "connections": 205,
+      "bytes": 685834040,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "FTP-Microservices-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 43,
+      "bytes": 634498909,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "DataRetrieval-Scripts-1-Prod",
+      "to": "CommonAPI-MongoDB-v6-Primary",
+      "connections": 385071,
+      "bytes": 540119452,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "EDOC-App-2-Prod",
+      "to": "Redpanda-Broker-2-Prod",
+      "connections": 36934,
+      "bytes": 441819120,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "EDOC-App-1-Prod",
+      "to": "Redpanda-Broker-2-Prod",
+      "connections": 35755,
+      "bytes": 423873220,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "GST-MongoDB-v6-NoticeDB-Replica1",
+      "to": "GST-MongoDB-v6-NoticeDB-Primary",
+      "connections": 230,
+      "bytes": 246193998,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Logging-DSC-AuditService",
+      "to": "Redpanda-Broker-1-Prod",
+      "connections": 187207,
+      "bytes": 234439185,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "GST-MongoDB-v6-NoticeDB-Replica2",
+      "to": "GST-MongoDB-v6-NoticeDB-Primary",
+      "connections": 213,
+      "bytes": 217311927,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "EDOC-App-2-Prod",
+      "to": "EDOC-MongoDB-v6-Primary",
+      "connections": 3655,
+      "bytes": 203977951,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "EDOC-App-1-Prod",
+      "to": "EDOC-MongoDB-v6-Primary",
+      "connections": 3573,
+      "bytes": 196658325,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Prefect-Server-1-Prod",
+      "to": "Prefect-PSQL-Master-NoticeDB-Prod",
+      "connections": 474,
+      "bytes": 194630439,
+      "port": "5432/tcp"
+    },
+    {
+      "from": "EDOC-MongoDB-v6-Replica2",
+      "to": "EDOC-MongoDB-v6-Primary",
+      "connections": 254,
+      "bytes": 175895738,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Reco-ScriptServer-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Primary",
+      "connections": 21949,
+      "bytes": 161227768,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "DataRetrieval-Scripts-1-Prod",
+      "to": "CommonAPI-MongoDB-v6-Replica2",
+      "connections": 243104,
+      "bytes": 153700725,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Prefect-Server-2-Prod",
+      "to": "Prefect-PSQL-Master-NoticeDB-Prod",
+      "connections": 463,
+      "bytes": 152021803,
+      "port": "5432/tcp"
+    },
+    {
+      "from": "DataRetrieval-Scripts-1-Prod",
+      "to": "CommonAPI-MongoDB-v6-Replica1",
+      "connections": 239272,
+      "bytes": 145928835,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "ARAP-App-2-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 44,
+      "bytes": 143879023,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "ApiRouter-1-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 47,
+      "bytes": 133579587,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "CommonAPI-MongoDB-v6-Replica1",
+      "to": "CommonAPI-MongoDB-v6-Primary",
+      "connections": 227,
+      "bytes": 132198010,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "ApiRouter-1-Prod",
+      "to": "Redpanda-Broker-1-Prod",
+      "connections": 815,
+      "bytes": 131130852,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "ApiRouter-2-Prod",
+      "to": "Redpanda-Broker-1-Prod",
+      "connections": 848,
+      "bytes": 129260011,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "ApiRouter-2-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 46,
+      "bytes": 128748354,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "QA-PhpRouting-Router",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 46,
+      "bytes": 123952942,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Website-MastersIndia",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 46,
+      "bytes": 98156331,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "EDOC-MongoDB-v6-Replica1",
+      "to": "EDOC-MongoDB-v6-Replica2",
+      "connections": 218,
+      "bytes": 96906130,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "GST-Backend-App-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 22,
+      "bytes": 86743406,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "EDOC-App-1-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 71,
+      "bytes": 84479168,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Vanilla-ApiProxy-2-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 45,
+      "bytes": 81775480,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "ApiRouter-1-Prod",
+      "to": "MI-WatchTower-Prod",
+      "connections": 75,
+      "bytes": 72886035,
+      "port": "4318/tcp"
+    },
+    {
+      "from": "CommonAPI-MongoDB-v6-Replica2",
+      "to": "CommonAPI-MongoDB-v6-Replica1",
+      "connections": 191,
+      "bytes": 72416651,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Prefect-RecoJobWorkpool-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Primary",
+      "connections": 6029,
+      "bytes": 67754152,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "ApiRouter-2-Prod",
+      "to": "MI-WatchTower-Prod",
+      "connections": 76,
+      "bytes": 67406903,
+      "port": "4318/tcp"
+    },
+    {
+      "from": "Reco-ScriptServer-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 29,
+      "bytes": 63874862,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "EDOC-App-2-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 24,
+      "bytes": 60089387,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Website-BlogBackend-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 962,
+      "bytes": 57434619,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "ARAP-App-1-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 44,
+      "bytes": 54114877,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-4-Prod",
+      "to": "Vanilla-MongoDB-v6-Primary",
+      "connections": 10769,
+      "bytes": 49172846,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-1-Prod",
+      "to": "Vanilla-MongoDB-v6-Primary",
+      "connections": 7453,
+      "bytes": 49006790,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "DataRetrieval-Scripts-1-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Replica1",
+      "connections": 2613,
+      "bytes": 48674137,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "DataRetrieval-Scripts-1-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Replica2",
+      "connections": 2523,
+      "bytes": 48519238,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-2-Prod",
+      "to": "Vanilla-MongoDB-v6-Primary",
+      "connections": 7293,
+      "bytes": 47438080,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-3-Prod",
+      "to": "Vanilla-MongoDB-v6-Primary",
+      "connections": 6394,
+      "bytes": 47024975,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "ARAP-App-1-Prod",
+      "to": "Postgres-ApiLimits-RedisRouter-Prod",
+      "connections": 365,
+      "bytes": 43042534,
+      "port": "6379/tcp"
+    },
+    {
+      "from": "Logging-DSC-AuditService",
+      "to": "Redpanda-Broker-2-Prod",
+      "connections": 73852,
+      "bytes": 40745092,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "ARAP-PSQL-Replica-Prod",
+      "to": "ARAP-PSQL-Master-Prod",
+      "connections": 25,
+      "bytes": 39404789,
+      "port": "5432/tcp"
+    },
+    {
+      "from": "ARAP-Import-Consumers-Prod",
+      "to": "ARAP-PSQL-Master-Prod",
+      "connections": 8617,
+      "bytes": 38330555,
+      "port": "5432/tcp"
+    },
+    {
+      "from": "Autotax-Pro-1-App-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 22,
+      "bytes": 34969734,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "ApiRouter-1-Prod",
+      "to": "Postgres-ApiLimits-RedisRouter-Prod",
+      "connections": 464,
+      "bytes": 32617864,
+      "port": "6379/tcp"
+    },
+    {
+      "from": "CommonAPI-App-2-Prod",
+      "to": "Elasticsearch-Node-1-Prod",
+      "connections": 9629,
+      "bytes": 32172938,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "GitLab-Runner-Frontend-Prod",
+      "to": "GitLab-Server",
+      "connections": 99,
+      "bytes": 31838491,
+      "port": "80/tcp"
+    },
+    {
+      "from": "Autotax-Pro-1-App-Prod",
+      "to": "Autotax-MongoDB-v3-Primary-Prod",
+      "connections": 3949,
+      "bytes": 30646790,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "CommonAPI-App-2-Prod",
+      "to": "Elasticsearch-Node-2-Prod",
+      "connections": 9040,
+      "bytes": 30284510,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "EDOC-App-2-Prod",
+      "to": "EDOC-MongoDB-v6-Replica2",
+      "connections": 3488,
+      "bytes": 29789842,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "EDOC-App-1-Prod",
+      "to": "EDOC-MongoDB-v6-Replica1",
+      "connections": 3459,
+      "bytes": 29666563,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Website-BlogBackend-Prod",
+      "to": "PSQL-MiBlogs-SalesDB",
+      "connections": 2421,
+      "bytes": 29476478,
+      "port": "5432/tcp"
+    },
+    {
+      "from": "CommonAPI-App-1-Prod",
+      "to": "Elasticsearch-Node-1-Prod",
+      "connections": 8306,
+      "bytes": 28073255,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "CommonAPI-App-1-Prod",
+      "to": "Elasticsearch-Node-2-Prod",
+      "connections": 7816,
+      "bytes": 26499234,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "EDOC-App-2-Prod",
+      "to": "EDOC-MongoDB-v6-Replica1",
+      "connections": 3501,
+      "bytes": 25745512,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "ARAP-App-1-Prod",
+      "to": "MI-WatchTower-Prod",
+      "connections": 113,
+      "bytes": 25661719,
+      "port": "4318/tcp"
+    },
+    {
+      "from": "CommonAPI-App-1-Prod",
+      "to": "CommonAPI-MongoDB-v6-Primary",
+      "connections": 18290,
+      "bytes": 25604937,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "EDOC-App-1-Prod",
+      "to": "EDOC-MongoDB-v6-Replica2",
+      "connections": 3422,
+      "bytes": 25165411,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Tools-LabelStudio-RedPanda",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 43,
+      "bytes": 24279188,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "CommonAPI-App-2-Prod",
+      "to": "CommonAPI-MongoDB-v6-Primary",
+      "connections": 17460,
+      "bytes": 24244343,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "GST-Backend-App-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Primary",
+      "connections": 2762,
+      "bytes": 23356974,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Logging-DSC-AuditService",
+      "to": "Audit-ClickhouseDB-Prod",
+      "connections": 57,
+      "bytes": 23224992,
+      "port": "8123/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-1-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 44,
+      "bytes": 21834842,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Website-BlogBackend-Prod",
+      "to": "Redpanda-Broker-1-Prod",
+      "connections": 18224,
+      "bytes": 21667170,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "GST-Backend-Consumers-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 48,
+      "bytes": 21360131,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-3-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 22,
+      "bytes": 20857388,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-2-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 22,
+      "bytes": 19861528,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-4-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 44,
+      "bytes": 19653916,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "ApiRouter-2-Prod",
+      "to": "Postgres-ApiLimits-RedisRouter-Prod",
+      "connections": 448,
+      "bytes": 17992611,
+      "port": "6379/tcp"
+    },
+    {
+      "from": "Reco-ScriptServer-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Replica1",
+      "connections": 16107,
+      "bytes": 16983343,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Reco-ScriptServer-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Replica2",
+      "connections": 15671,
+      "bytes": 16426903,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "CommonAPI-App-1-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 44,
+      "bytes": 15990684,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "GST-Backend-Import-Consumer",
+      "to": "Redpanda-Broker-2-Prod",
+      "connections": 1142,
+      "bytes": 14094860,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "GST-Backend-Import-Consumer",
+      "to": "Redpanda-Broker-1-Prod",
+      "connections": 927,
+      "bytes": 14010648,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "GST-Backend-Consumers-Prod",
+      "to": "Redpanda-Broker-2-Prod",
+      "connections": 1283,
+      "bytes": 13168840,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "Vanilla-ApiProxy-1-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 45,
+      "bytes": 13003887,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "GST-Backend-Consumers-Prod",
+      "to": "Redpanda-Broker-1-Prod",
+      "connections": 1701,
+      "bytes": 12881590,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "ApiRouter-2-Prod",
+      "to": "MongoDB-Audit",
+      "connections": 1748,
+      "bytes": 12717761,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "ApiRouter-1-Prod",
+      "to": "MongoDB-Audit",
+      "connections": 1661,
+      "bytes": 12572840,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "GST-MongoDB-v6-NoticeDB-Primary",
+      "to": "MI-WatchTower-Prod",
+      "connections": 67,
+      "bytes": 11854077,
+      "port": "3100/tcp"
+    },
+    {
+      "from": "ARAP-App-1-Prod",
+      "to": "Redpanda-Broker-1-Prod",
+      "connections": 4018,
+      "bytes": 10833007,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "Notice-App-Prod",
+      "to": "Prefect-PSQL-Master-NoticeDB-Prod",
+      "connections": 118,
+      "bytes": 10761055,
+      "port": "5432/tcp"
+    },
+    {
+      "from": "Elasticsearch-Node-1-Prod",
+      "to": "Elasticsearch-Node-2-Prod",
+      "connections": 472,
+      "bytes": 8907490,
+      "port": "9300/tcp"
+    },
+    {
+      "from": "ARAP-App-1-Prod",
+      "to": "Redpanda-Broker-2-Prod",
+      "connections": 2113,
+      "bytes": 8159771,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "Vanilla-ApiProxy-2-Prod",
+      "to": "Network-CiscoRouter-Prod",
+      "connections": 3624,
+      "bytes": 7937091,
+      "port": "443/tcp"
+    },
+    {
+      "from": "GST-Backend-Import-Consumer",
+      "to": "GST-MongoDB-v6-NoticeDB-Primary",
+      "connections": 5899,
+      "bytes": 7920680,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Vanilla-ApiProxy-1-Prod",
+      "to": "Network-CiscoRouter-Prod",
+      "connections": 3727,
+      "bytes": 7704798,
+      "port": "443/tcp"
+    },
+    {
+      "from": "PSQL-MiBlogs-SalesDB",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 22,
+      "bytes": 7452267,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Redpanda-Broker-2-Prod",
+      "to": "Redpanda-Broker-1-Prod",
+      "connections": 162,
+      "bytes": 7271643,
+      "port": "33145/tcp"
+    },
+    {
+      "from": "Reco-ScriptServer-Prod",
+      "to": "RabbitMQ-Server-ProdQA",
+      "connections": 3705,
+      "bytes": 7268257,
+      "port": "5672/tcp"
+    },
+    {
+      "from": "GST-MongoDB-v6-NoticeDB-Replica1",
+      "to": "MI-WatchTower-Prod",
+      "connections": 70,
+      "bytes": 7199184,
+      "port": "3100/tcp"
+    },
+    {
+      "from": "Utils-Service",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 43,
+      "bytes": 7154486,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "ARAP-App-2-Prod",
+      "to": "ARAP-PSQL-Master-Prod",
+      "connections": 88,
+      "bytes": 6947464,
+      "port": "5432/tcp"
+    },
+    {
+      "from": "GST-MongoDB-v6-NoticeDB-Replica2",
+      "to": "MI-WatchTower-Prod",
+      "connections": 67,
+      "bytes": 6892872,
+      "port": "3100/tcp"
+    },
+    {
+      "from": "GST-Backend-Consumers-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Primary",
+      "connections": 6017,
+      "bytes": 6828236,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "MongoDB-Audit",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 22,
+      "bytes": 6699007,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Website-BlogBackend-Prod",
+      "to": "Elasticsearch-Node-1-Prod",
+      "connections": 5923,
+      "bytes": 6669328,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "DataRetrieval-Scripts-2-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 45,
+      "bytes": 6553392,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "GST-Backend-App-Prod",
+      "to": "Redpanda-Broker-1-Prod",
+      "connections": 3518,
+      "bytes": 6408531,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "ARAP-Import-Consumers-Prod",
+      "to": "Redpanda-Broker-2-Prod",
+      "connections": 2341,
+      "bytes": 6312750,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "FTP-Microservices-Prod",
+      "to": "Redpanda-Broker-2-Prod",
+      "connections": 6593,
+      "bytes": 6031757,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "FTP-Microservices-Prod",
+      "to": "Redpanda-Broker-1-Prod",
+      "connections": 2724,
+      "bytes": 5251210,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "EDOC-App-1-Prod",
+      "to": "Redpanda-Broker-1-Prod",
+      "connections": 10489,
+      "bytes": 4992769,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "Autotax-MongoDB-v3-Replica1-QA",
+      "to": "Autotax-MongoDB-v3-Primary-Prod",
+      "connections": 90,
+      "bytes": 4668954,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "ARAP-Import-Consumers-Prod",
+      "to": "Redpanda-Broker-1-Prod",
+      "connections": 1371,
+      "bytes": 4435199,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "EDOC-App-2-Prod",
+      "to": "Redpanda-Broker-1-Prod",
+      "connections": 10050,
+      "bytes": 4301696,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "Autotax-MongoDB-v3-Replica2-Prod",
+      "to": "Autotax-MongoDB-v3-Primary-Prod",
+      "connections": 89,
+      "bytes": 4038014,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Website-BlogBackend-Prod",
+      "to": "Redpanda-Broker-2-Prod",
+      "connections": 7435,
+      "bytes": 3996972,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-2-Prod",
+      "to": "Redis-Server-Prod",
+      "connections": 1088,
+      "bytes": 3810284,
+      "port": "6379/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-4-Prod",
+      "to": "Redis-Server-Prod",
+      "connections": 1082,
+      "bytes": 3802034,
+      "port": "6379/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-1-Prod",
+      "to": "Redis-Server-Prod",
+      "connections": 1087,
+      "bytes": 3799656,
+      "port": "6379/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-3-Prod",
+      "to": "Redis-Server-Prod",
+      "connections": 1083,
+      "bytes": 3713542,
+      "port": "6379/tcp"
+    },
+    {
+      "from": "Reco-ScriptServer-Prod",
+      "to": "Autotax-MongoDB-v3-Replica1-QA",
+      "connections": 2336,
+      "bytes": 3432447,
+      "port": "27020/tcp"
+    },
+    {
+      "from": "GST-Backend-Import-Consumer",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 25,
+      "bytes": 3265881,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "GST-Backend-Import-Consumer",
+      "to": "GST-MongoDB-v6-NoticeDB-Replica1",
+      "connections": 3776,
+      "bytes": 3021947,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "GST-Backend-Import-Consumer",
+      "to": "GST-MongoDB-v6-NoticeDB-Replica2",
+      "connections": 3709,
+      "bytes": 2958337,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Autotax-App-QA-Preprod",
+      "to": "Autotax-MongoDB-v3-Replica1-QA",
+      "connections": 965,
+      "bytes": 2805512,
+      "port": "27020/tcp"
+    },
+    {
+      "from": "Vanilla-ApiProxy-3-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 21,
+      "bytes": 2641630,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "GST-Backend-Consumers-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Replica1",
+      "connections": 3183,
+      "bytes": 2524002,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "GST-Backend-Consumers-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Replica2",
+      "connections": 3131,
+      "bytes": 2481803,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Notification-Service-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 50,
+      "bytes": 2460992,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "GitLab-Runner-Frontend-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 22,
+      "bytes": 2369829,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Infra-VPNServer-SelfHosted",
+      "to": "MongoDB-v6-QA-Sandbox",
+      "connections": 2197,
+      "bytes": 2294897,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-2-Prod",
+      "to": "Vanilla-MongoDB-v6-Replica2",
+      "connections": 2189,
+      "bytes": 2238348,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-2-Prod",
+      "to": "Vanilla-MongoDB-v6-Replica1",
+      "connections": 2188,
+      "bytes": 2237984,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-1-Prod",
+      "to": "Vanilla-MongoDB-v6-Replica2",
+      "connections": 2190,
+      "bytes": 2237734,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-4-Prod",
+      "to": "Vanilla-MongoDB-v6-Replica1",
+      "connections": 2188,
+      "bytes": 2236748,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-3-Prod",
+      "to": "Vanilla-MongoDB-v6-Replica1",
+      "connections": 2188,
+      "bytes": 2234632,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-1-Prod",
+      "to": "Vanilla-MongoDB-v6-Replica1",
+      "connections": 2186,
+      "bytes": 2233136,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-4-Prod",
+      "to": "Vanilla-MongoDB-v6-Replica2",
+      "connections": 2186,
+      "bytes": 2232412,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-3-Prod",
+      "to": "Vanilla-MongoDB-v6-Replica2",
+      "connections": 2185,
+      "bytes": 2230456,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Reco-ScriptServer-Prod",
+      "to": "Autotax-MongoDB-v3-Primary-Prod",
+      "connections": 1623,
+      "bytes": 2214786,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Reco-ScriptServer-Prod",
+      "to": "Vanilla-MongoDB-v6-Primary",
+      "connections": 1834,
+      "bytes": 1979558,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Autotax-MongoDB-v3-Replica1-QA",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 46,
+      "bytes": 1789974,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Postgres-ApiLimits-RedisRouter-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 22,
+      "bytes": 1771465,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Redis-Server-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 58,
+      "bytes": 1747595,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Reco-ScriptServer-Prod",
+      "to": "Autotax-MongoDB-v3-Replica2-Prod",
+      "connections": 1501,
+      "bytes": 1735302,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "RabbitMQ-Server-ProdQA",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 23,
+      "bytes": 1732190,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Autotax-MongoDB-v3-Primary-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 22,
+      "bytes": 1726259,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "DataRetrieval-Scripts-1-Prod",
+      "to": "RabbitMQ-Server-ProdQA",
+      "connections": 1125,
+      "bytes": 1717832,
+      "port": "5672/tcp"
+    },
+    {
+      "from": "Redis-QA-GovtApiTest-Vanilla",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 44,
+      "bytes": 1705964,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "CommonAPI-MongoDB-v6-Primary",
+      "to": "CommonAPI-MongoDB-v6-Replica2",
+      "connections": 174,
+      "bytes": 1645516,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Debezium-Kafka-Monstache-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 25,
+      "bytes": 1636488,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Website-BlogBackend-Prod",
+      "to": "Autotax-MongoDB-v3-Primary-Prod",
+      "connections": 1636,
+      "bytes": 1614580,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Notification-Service-Prod",
+      "to": "Redpanda-Broker-1-Prod",
+      "connections": 158,
+      "bytes": 1593544,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "Autotax-MongoDB-v3-Replica2-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 22,
+      "bytes": 1589804,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Audit-ClickhouseDB-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 23,
+      "bytes": 1571418,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Website-BlogBackend-Prod",
+      "to": "Autotax-MongoDB-v3-Replica2-Prod",
+      "connections": 1387,
+      "bytes": 1541012,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "GitLab-Server",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 23,
+      "bytes": 1529317,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "GST-Backend-App-Prod",
+      "to": "MI-WatchTower-Prod",
+      "connections": 45,
+      "bytes": 1527530,
+      "port": "3100/tcp"
+    },
+    {
+      "from": "Website-BlogBackend-Prod",
+      "to": "Autotax-MongoDB-v3-Replica1-QA",
+      "connections": 1376,
+      "bytes": 1525140,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Notification-Service-Prod",
+      "to": "Redpanda-Broker-2-Prod",
+      "connections": 126,
+      "bytes": 1489353,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "EDOC-MongoDB-v6-Replica2",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 46,
+      "bytes": 1460668,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "MongoDB-v6-QA-Sandbox",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 49,
+      "bytes": 1446560,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "GST-MongoDB-v6-NoticeDB-Replica1",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 23,
+      "bytes": 1444333,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "DataRetrieval-Scripts-2-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Primary",
+      "connections": 349,
+      "bytes": 1428961,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "GST-Backend-App-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Replica1",
+      "connections": 1725,
+      "bytes": 1417148,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "EDOC-MongoDB-v6-Primary",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 49,
+      "bytes": 1413134,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "EDOC-MongoDB-v6-Replica1",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 49,
+      "bytes": 1393172,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "GST-Backend-App-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Replica2",
+      "connections": 1691,
+      "bytes": 1392828,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "GST-Backend-App-Prod",
+      "to": "Redpanda-Broker-2-Prod",
+      "connections": 1562,
+      "bytes": 1390929,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "GST-MongoDB-v6-NoticeDB-Replica2",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 22,
+      "bytes": 1349800,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Autotax-App-QA-Preprod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 22,
+      "bytes": 1319805,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Redpanda-Broker-2-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 22,
+      "bytes": 1298317,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Infra-VPNServer-SelfHosted",
+      "to": "GitLab-Server",
+      "connections": 294,
+      "bytes": 1288607,
+      "port": "80/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-Sandbox",
+      "to": "Vanilla-Proxy-Sandbox",
+      "connections": 413,
+      "bytes": 1286322,
+      "port": "80/tcp"
+    },
+    {
+      "from": "Debezium-Kafka-Monstache-Prod",
+      "to": "CommonAPI-MongoDB-v6-Primary",
+      "connections": 119,
+      "bytes": 1245440,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "CommonAPI-App-2-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 22,
+      "bytes": 1238411,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Debezium-Kafka-Monstache-Prod",
+      "to": "Elasticsearch-Node-1-Prod",
+      "connections": 46,
+      "bytes": 1229803,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Redpanda-Broker-1-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 21,
+      "bytes": 1213861,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "DataRetrieval-Scripts-2-Prod",
+      "to": "RabbitMQ-Server-ProdQA",
+      "connections": 746,
+      "bytes": 1177222,
+      "port": "5672/tcp"
+    },
+    {
+      "from": "Infra-VPNServer-SelfHosted",
+      "to": "Infra-JumpServer-DevOps",
+      "connections": 27,
+      "bytes": 1108182,
+      "port": "22/tcp"
+    },
+    {
+      "from": "Autotax-Pro-1-App-Prod",
+      "to": "Autotax-MongoDB-v3-Replica1-QA",
+      "connections": 745,
+      "bytes": 1101182,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Autotax-Pro-1-App-Prod",
+      "to": "Autotax-MongoDB-v3-Replica2-Prod",
+      "connections": 744,
+      "bytes": 1098984,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "EDOC-App-1-Prod",
+      "to": "GitLab-Server",
+      "connections": 56,
+      "bytes": 1090452,
+      "port": "80/tcp"
+    },
+    {
+      "from": "Autotax-Pro-1-App-Prod",
+      "to": "Redis-Server-Prod",
+      "connections": 702,
+      "bytes": 1023899,
+      "port": "6379/tcp"
+    },
+    {
+      "from": "EDOC-MongoDB-v6-Replica2",
+      "to": "MI-WatchTower-Prod",
+      "connections": 70,
+      "bytes": 938621,
+      "port": "3100/tcp"
+    },
+    {
+      "from": "EDOC-MongoDB-v6-Primary",
+      "to": "EDOC-MongoDB-v6-Replica1",
+      "connections": 183,
+      "bytes": 919014,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "CommonAPI-App-1-Prod",
+      "to": "CommonAPI-MongoDB-v6-Replica1",
+      "connections": 933,
+      "bytes": 911760,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "CommonAPI-App-1-Prod",
+      "to": "CommonAPI-MongoDB-v6-Replica2",
+      "connections": 935,
+      "bytes": 910630,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Infra-JumpServer-DevOps",
+      "to": "GST-MongoDB-v6-NoticeDB-Primary",
+      "connections": 3,
+      "bytes": 903428,
+      "port": "22/tcp"
+    },
+    {
+      "from": "EDOC-MongoDB-v6-Primary",
+      "to": "MI-WatchTower-Prod",
+      "connections": 73,
+      "bytes": 896958,
+      "port": "3100/tcp"
+    },
+    {
+      "from": "CommonAPI-App-2-Prod",
+      "to": "CommonAPI-MongoDB-v6-Replica2",
+      "connections": 915,
+      "bytes": 892178,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "CommonAPI-App-2-Prod",
+      "to": "CommonAPI-MongoDB-v6-Replica1",
+      "connections": 916,
+      "bytes": 891716,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "EDOC-MongoDB-v6-Replica1",
+      "to": "MI-WatchTower-Prod",
+      "connections": 72,
+      "bytes": 886663,
+      "port": "3100/tcp"
+    },
+    {
+      "from": "CommonAPI-Vanilla-TestServer-QA",
+      "to": "Elasticsearch-Node-1-Prod",
+      "connections": 274,
+      "bytes": 874588,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "CommonAPI-App-1-Prod",
+      "to": "Redis-Server-Prod",
+      "connections": 453,
+      "bytes": 850620,
+      "port": "6379/tcp"
+    },
+    {
+      "from": "CommonAPI-App-2-Prod",
+      "to": "Redis-Server-Prod",
+      "connections": 451,
+      "bytes": 829133,
+      "port": "6379/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 66,
+      "bytes": 780653,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Infra-VPNServer-SelfHosted",
+      "to": "GST-MongoDB-v6-NoticeDB-Replica2",
+      "connections": 1179,
+      "bytes": 731035,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Prefect-DataRetrieval-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Primary",
+      "connections": 59,
+      "bytes": 727720,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "ARAP-App-1-Prod",
+      "to": "GitLab-Server",
+      "connections": 53,
+      "bytes": 701072,
+      "port": "80/tcp"
+    },
+    {
+      "from": "MastersImport-Frontend",
+      "to": "GitLab-Server",
+      "connections": 27,
+      "bytes": 694160,
+      "port": "80/tcp"
+    },
+    {
+      "from": "Notice-App-Prod",
+      "to": "GitLab-Server",
+      "connections": 28,
+      "bytes": 688136,
+      "port": "80/tcp"
+    },
+    {
+      "from": "GST-MongoDB-v6-NoticeDB-Replica2",
+      "to": "GST-MongoDB-v6-NoticeDB-Replica1",
+      "connections": 135,
+      "bytes": 674318,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Notice-Worker-1-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 24,
+      "bytes": 670305,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Vanilla-MongoDB-v6-Replica1",
+      "to": "Vanilla-MongoDB-v6-Replica2",
+      "connections": 128,
+      "bytes": 654340,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Redis-QA-GovtApiTest-Vanilla",
+      "to": "GitLab-Server",
+      "connections": 29,
+      "bytes": 630668,
+      "port": "80/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-Sandbox",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 23,
+      "bytes": 621669,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Prefect-RecoJobWorkpool-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 24,
+      "bytes": 589896,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "DataRetrieval-Scripts-2-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Replica2",
+      "connections": 320,
+      "bytes": 562263,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "DataRetrieval-Scripts-2-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Replica1",
+      "connections": 319,
+      "bytes": 560031,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "ApiRouter-2-Prod",
+      "to": "GitLab-Server",
+      "connections": 30,
+      "bytes": 551312,
+      "port": "80/tcp"
+    },
+    {
+      "from": "Notice-App-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 24,
+      "bytes": 543340,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "ARAP-App-2-Prod",
+      "to": "MI-WatchTower-Prod",
+      "connections": 71,
+      "bytes": 542845,
+      "port": "4318/tcp"
+    },
+    {
+      "from": "ApiRouter-1-Prod",
+      "to": "GitLab-Server",
+      "connections": 27,
+      "bytes": 537752,
+      "port": "80/tcp"
+    },
+    {
+      "from": "GST-Backend-Consumers-Prod",
+      "to": "MI-WatchTower-Prod",
+      "connections": 48,
+      "bytes": 514862,
+      "port": "3100/tcp"
+    },
+    {
+      "from": "Notice-App-Prod",
+      "to": "Redpanda-Broker-2-Prod",
+      "connections": 39,
+      "bytes": 513952,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "Autotax-App-QA-Preprod",
+      "to": "GitLab-Server",
+      "connections": 28,
+      "bytes": 508421,
+      "port": "80/tcp"
+    },
+    {
+      "from": "Vanilla-Proxy-Sandbox",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 51,
+      "bytes": 503117,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Prefect-DataRetrieval-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 23,
+      "bytes": 494506,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "CommonAPI-Vanilla-TestServer-QA",
+      "to": "CommonAPI-MongoDB-v6-Primary",
+      "connections": 4923,
+      "bytes": 493910,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Autotax-Pro-1-App-Prod",
+      "to": "GitLab-Server",
+      "connections": 27,
+      "bytes": 493851,
+      "port": "80/tcp"
+    },
+    {
+      "from": "CommonAPI-MongoDB-v6-Primary",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 23,
+      "bytes": 469401,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Notification-Service-Prod",
+      "to": "Autotax-MongoDB-v3-Primary-Prod",
+      "connections": 374,
+      "bytes": 460103,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "ARAP-App-1-Prod",
+      "to": "EDOC-MongoDB-v6-Primary",
+      "connections": 401,
+      "bytes": 457509,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "ARAP-PSQL-Master-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 23,
+      "bytes": 454520,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Vanilla-MongoDB-v6-Replica2",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 22,
+      "bytes": 449995,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "GST-MongoDB-v6-NoticeDB-Primary",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 22,
+      "bytes": 446538,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Vanilla-MongoDB-v6-Primary",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 22,
+      "bytes": 443121,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Vanilla-MongoDB-v6-Replica1",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 22,
+      "bytes": 442090,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "CommonAPI-MongoDB-v6-Replica1",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 23,
+      "bytes": 440432,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Notice-App-Prod",
+      "to": "Redpanda-Broker-1-Prod",
+      "connections": 23,
+      "bytes": 409386,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "CommonAPI-MongoDB-v6-Replica2",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 23,
+      "bytes": 404412,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-Sandbox",
+      "to": "MongoDB-v6-QA-Sandbox",
+      "connections": 1880,
+      "bytes": 399218,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Notice-App-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Primary",
+      "connections": 855,
+      "bytes": 397923,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Autotax-MongoDB-v3-Replica1-QA",
+      "to": "Autotax-MongoDB-v3-Replica2-Prod",
+      "connections": 44,
+      "bytes": 380625,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-Sandbox",
+      "to": "MI-WatchTower-Prod",
+      "connections": 72,
+      "bytes": 378186,
+      "port": "4318/tcp"
+    },
+    {
+      "from": "Notice-App-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Replica1",
+      "connections": 437,
+      "bytes": 349673,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Notice-App-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Replica2",
+      "connections": 420,
+      "bytes": 334517,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "CommonAPI-Vanilla-TestServer-QA",
+      "to": "Vanilla-MongoDB-v6-Primary",
+      "connections": 1839,
+      "bytes": 314722,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Audit-ClickhouseDB-Prod",
+      "connections": 142,
+      "bytes": 287371,
+      "port": "9363/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Redpanda-Broker-2-Prod",
+      "connections": 68,
+      "bytes": 284182,
+      "port": "9644/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Redpanda-Broker-1-Prod",
+      "connections": 68,
+      "bytes": 264604,
+      "port": "9644/tcp"
+    },
+    {
+      "from": "FTP-Microservices-Prod",
+      "to": "Reco-ScriptServer-Prod",
+      "connections": 80,
+      "bytes": 241548,
+      "port": "22/tcp"
+    },
+    {
+      "from": "Reco-ScriptServer-Prod",
+      "to": "Redpanda-Broker-1-Prod",
+      "connections": 207,
+      "bytes": 238629,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "CommonAPI-Vanilla-TestServer-QA",
+      "to": "Vanilla-MongoDB-v6-Replica1",
+      "connections": 220,
+      "bytes": 225266,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "CommonAPI-Vanilla-TestServer-QA",
+      "to": "Vanilla-MongoDB-v6-Replica2",
+      "connections": 220,
+      "bytes": 224904,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "MongoDB-v6-QA-Sandbox",
+      "connections": 47,
+      "bytes": 224578,
+      "port": "9216/tcp"
+    },
+    {
+      "from": "CommonAPI-Vanilla-TestServer-QA",
+      "to": "CommonAPI-MongoDB-v6-Replica1",
+      "connections": 229,
+      "bytes": 223766,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "CommonAPI-Vanilla-TestServer-QA",
+      "to": "CommonAPI-MongoDB-v6-Replica2",
+      "connections": 229,
+      "bytes": 222788,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "QA-PhpRouting-Router",
+      "to": "MongoDB-Audit",
+      "connections": 226,
+      "bytes": 216767,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "ARAP-App-1-Prod",
+      "to": "EDOC-MongoDB-v6-Replica1",
+      "connections": 270,
+      "bytes": 205878,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "ARAP-App-1-Prod",
+      "to": "EDOC-MongoDB-v6-Replica2",
+      "connections": 273,
+      "bytes": 202536,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "MongoDB-Audit",
+      "connections": 44,
+      "bytes": 198621,
+      "port": "9216/tcp"
+    },
+    {
+      "from": "ARAP-App-2-Prod",
+      "to": "Redpanda-Broker-1-Prod",
+      "connections": 87,
+      "bytes": 186931,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Vanilla-MongoDB-v6-Primary",
+      "connections": 44,
+      "bytes": 171795,
+      "port": "9216/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "CommonAPI-MongoDB-v6-Primary",
+      "connections": 46,
+      "bytes": 169597,
+      "port": "9216/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "CommonAPI-MongoDB-v6-Replica1",
+      "connections": 46,
+      "bytes": 169129,
+      "port": "9216/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "CommonAPI-MongoDB-v6-Replica2",
+      "connections": 46,
+      "bytes": 169058,
+      "port": "9216/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Vanilla-MongoDB-v6-Replica1",
+      "connections": 44,
+      "bytes": 165938,
+      "port": "9216/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Vanilla-MongoDB-v6-Replica2",
+      "connections": 43,
+      "bytes": 157472,
+      "port": "9216/tcp"
+    },
+    {
+      "from": "Vanilla-ApiProxy-3-Prod",
+      "to": "MI-WatchTower-Prod",
+      "connections": 46,
+      "bytes": 153512,
+      "port": "3100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Postgres-ApiLimits-RedisRouter-Prod",
+      "connections": 66,
+      "bytes": 139792,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "Reco-ScriptServer-Prod",
+      "to": "Redpanda-Broker-2-Prod",
+      "connections": 296,
+      "bytes": 135997,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "Notification-Service-Prod",
+      "to": "Autotax-MongoDB-v3-Replica1-QA",
+      "connections": 112,
+      "bytes": 126764,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Notification-Service-Prod",
+      "to": "Autotax-MongoDB-v3-Replica2-Prod",
+      "connections": 111,
+      "bytes": 125560,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "ARAP-App-1-Prod",
+      "to": "Notification-Service-Prod",
+      "connections": 38,
+      "bytes": 123674,
+      "port": "9111/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "ARAP-PSQL-Master-Prod",
+      "connections": 46,
+      "bytes": 111877,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "Notification-Service-Prod",
+      "to": "MI-WatchTower-Prod",
+      "connections": 46,
+      "bytes": 111545,
+      "port": "3100/tcp"
+    },
+    {
+      "from": "WebPortal-ApiPortal-Sandbox",
+      "to": "GitLab-Server",
+      "connections": 26,
+      "bytes": 111496,
+      "port": "22/tcp"
+    },
+    {
+      "from": "MastersImport-App-Prod",
+      "to": "ARAP-PSQL-Master-Prod",
+      "connections": 24,
+      "bytes": 110920,
+      "port": "5432/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Elasticsearch-Node-1-Prod",
+      "connections": 45,
+      "bytes": 109665,
+      "port": "9114/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Prefect-PSQL-Master-NoticeDB-Prod",
+      "connections": 46,
+      "bytes": 106488,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Autotax-MongoDB-v3-Primary-Prod",
+      "connections": 44,
+      "bytes": 102148,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "ARAP-PSQL-Replica-Prod",
+      "connections": 46,
+      "bytes": 100749,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Autotax-MongoDB-v3-Replica1-QA",
+      "connections": 44,
+      "bytes": 97364,
+      "port": "9216/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "PSQL-MiBlogs-SalesDB",
+      "connections": 43,
+      "bytes": 94520,
+      "port": "9187/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Redis-Server-Prod",
+      "connections": 44,
+      "bytes": 91356,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "Autotax-App-QA-Preprod",
+      "to": "Autotax-MongoDB-v3-Primary-Prod",
+      "connections": 51,
+      "bytes": 88096,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Logging-DSC-AuditService",
+      "to": "EDOC-MongoDB-v6-Primary",
+      "connections": 121,
+      "bytes": 87334,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "DataRetrieval-Scripts-2-Prod",
+      "to": "CommonAPI-MongoDB-v6-Primary",
+      "connections": 60,
+      "bytes": 83574,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Autotax-MongoDB-v3-Replica2-Prod",
+      "connections": 42,
+      "bytes": 82643,
+      "port": "9101/tcp"
+    },
+    {
+      "from": "Vanilla-ApiProxy-2-Prod",
+      "to": "Vanilla-DNSServer-Prod",
+      "connections": 47,
+      "bytes": 79428,
+      "port": "53/udp"
+    },
+    {
+      "from": "Logging-DSC-AuditService",
+      "to": "EDOC-MongoDB-v6-Replica2",
+      "connections": 117,
+      "bytes": 79003,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "CommonAPI-Vanilla-TestServer-QA",
+      "to": "Redis-Server-Prod",
+      "connections": 142,
+      "bytes": 78884,
+      "port": "6379/tcp"
+    },
+    {
+      "from": "Vanilla-ApiProxy-1-Prod",
+      "to": "Vanilla-DNSServer-Prod",
+      "connections": 47,
+      "bytes": 78032,
+      "port": "53/udp"
+    },
+    {
+      "from": "Autotax-App-QA-Preprod",
+      "to": "Autotax-MongoDB-v3-Replica2-Prod",
+      "connections": 63,
+      "bytes": 75103,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "CommonAPI-Vanilla-TestServer-QA",
+      "to": "Elasticsearch-Node-2-Prod",
+      "connections": 23,
+      "bytes": 73476,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Logging-DSC-AuditService",
+      "to": "EDOC-MongoDB-v6-Replica1",
+      "connections": 112,
+      "bytes": 72315,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Utils-Service",
+      "connections": 44,
+      "bytes": 65212,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "FTP-Microservices-Prod",
+      "to": "Autotax-MongoDB-v3-Replica1-QA",
+      "connections": 50,
+      "bytes": 59618,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Vanilla-ApiProxy-3-Prod",
+      "to": "Autotax-MongoDB-v3-Replica1-QA",
+      "connections": 241,
+      "bytes": 59474,
+      "port": "27020/tcp"
+    },
+    {
+      "from": "CommonAPI-Vanilla-TestServer-QA",
+      "to": "Utils-Service",
+      "connections": 11,
+      "bytes": 59472,
+      "port": "0/icmp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Redpanda-Kafka-QA",
+      "connections": 23,
+      "bytes": 57966,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Reco-ScriptServer-Prod",
+      "connections": 22,
+      "bytes": 57880,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Tools-LabelStudio-RedPanda",
+      "connections": 22,
+      "bytes": 57776,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Prefect-Server-2-Prod",
+      "connections": 23,
+      "bytes": 57560,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Prefect-RecoJobWorkpool-Prod",
+      "connections": 24,
+      "bytes": 56373,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Notice-App-Prod",
+      "connections": 24,
+      "bytes": 56266,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Notice-Worker-1-Prod",
+      "connections": 24,
+      "bytes": 55196,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "EDOC-App-2-Prod",
+      "connections": 24,
+      "bytes": 55192,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "Website-BlogBackend-Prod",
+      "to": "Postgres-ApiLimits-RedisRouter-Prod",
+      "connections": 63,
+      "bytes": 54880,
+      "port": "5432/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Prefect-Server-1-Prod",
+      "connections": 23,
+      "bytes": 53745,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "DataRetrieval-Scripts-1-Prod",
+      "connections": 22,
+      "bytes": 53712,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "EDOC-App-1-Prod",
+      "connections": 23,
+      "bytes": 53608,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Prefect-ReportWorkpool-Prod",
+      "connections": 23,
+      "bytes": 53400,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Prefect-DataRetrieval-Prod",
+      "connections": 23,
+      "bytes": 53329,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "Debezium-Kafka-Monstache-Prod",
+      "to": "CommonAPI-MongoDB-v6-Replica2",
+      "connections": 45,
+      "bytes": 53141,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Autotax-Pro-1-App-Prod",
+      "connections": 22,
+      "bytes": 52992,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Elasticsearch-Node-2-Prod",
+      "connections": 23,
+      "bytes": 52549,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "Debezium-Kafka-Monstache-Prod",
+      "to": "CommonAPI-MongoDB-v6-Replica1",
+      "connections": 45,
+      "bytes": 51603,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "DataRetrieval-Scripts-2-Prod",
+      "connections": 23,
+      "bytes": 51222,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "GitLab-Server",
+      "connections": 23,
+      "bytes": 51017,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "CommonAPI-App-1-Prod",
+      "connections": 23,
+      "bytes": 50620,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "GST-Backend-Import-Consumer",
+      "to": "MI-WatchTower-Prod",
+      "connections": 10,
+      "bytes": 50464,
+      "port": "3100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "GST-Centrifugo-Prod",
+      "connections": 24,
+      "bytes": 50256,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "ARAP-Import-Consumers-Prod",
+      "connections": 22,
+      "bytes": 49522,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Website-MastersIndia",
+      "connections": 23,
+      "bytes": 49410,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Vanilla-CodeServer-1-Prod",
+      "connections": 22,
+      "bytes": 49214,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Autotax-App-QA-Preprod",
+      "connections": 22,
+      "bytes": 49020,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Redis-QA-GovtApiTest-Vanilla",
+      "connections": 22,
+      "bytes": 48805,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "DataRetrieval-Scripts-2-Prod",
+      "to": "CommonAPI-MongoDB-v6-Replica1",
+      "connections": 45,
+      "bytes": 48774,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Website-BlogBackend-Prod",
+      "connections": 22,
+      "bytes": 48701,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Debezium-Kafka-Monstache-Prod",
+      "connections": 22,
+      "bytes": 48701,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Vanilla-Proxy-Sandbox",
+      "connections": 23,
+      "bytes": 48608,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "CommonAPI-App-2-Prod",
+      "connections": 22,
+      "bytes": 48552,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Metabase-DB-Prod",
+      "connections": 22,
+      "bytes": 48500,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "MastersImport-App-Prod",
+      "connections": 23,
+      "bytes": 48408,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "RabbitMQ-Server-ProdQA",
+      "connections": 22,
+      "bytes": 48208,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "MastersImport-Frontend",
+      "connections": 22,
+      "bytes": 48200,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "WebPortal-ApiPortal-Sandbox",
+      "connections": 24,
+      "bytes": 48124,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Vanilla-ApiProxy-1-Prod",
+      "connections": 22,
+      "bytes": 48112,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "FTP-Microservices-Prod",
+      "connections": 22,
+      "bytes": 48104,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Vanilla-CodeServer-2-Prod",
+      "connections": 22,
+      "bytes": 48096,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Vanilla-CodeServer-3-Prod",
+      "connections": 22,
+      "bytes": 48044,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Logging-DSC-AuditService",
+      "connections": 23,
+      "bytes": 47896,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "QA-PhpRouting-Router",
+      "connections": 23,
+      "bytes": 47368,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Vanilla-DNSServer-Prod",
+      "connections": 23,
+      "bytes": 47316,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "Vanilla-ApiProxy-1-Prod",
+      "to": "Vanilla-MongoDB-v6-Replica2",
+      "connections": 45,
+      "bytes": 47160,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Vanilla-ApiProxy-2-Prod",
+      "connections": 21,
+      "bytes": 46812,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "Vanilla-ApiProxy-2-Prod",
+      "to": "Vanilla-MongoDB-v6-Replica1",
+      "connections": 45,
+      "bytes": 45958,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "GitLab-Runner-Frontend-Prod",
+      "connections": 21,
+      "bytes": 45948,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "Vanilla-ApiProxy-1-Prod",
+      "to": "Vanilla-MongoDB-v6-Primary",
+      "connections": 44,
+      "bytes": 45594,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Vanilla-ApiProxy-2-Prod",
+      "to": "Vanilla-MongoDB-v6-Primary",
+      "connections": 44,
+      "bytes": 45437,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Vanilla-ApiProxy-1-Prod",
+      "to": "Vanilla-MongoDB-v6-Replica1",
+      "connections": 45,
+      "bytes": 45436,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Vanilla-ApiProxy-2-Prod",
+      "to": "Vanilla-MongoDB-v6-Replica2",
+      "connections": 44,
+      "bytes": 45385,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Reco-ScriptServer-Prod",
+      "to": "Redis-Server-Prod",
+      "connections": 81,
+      "bytes": 45124,
+      "port": "6379/tcp"
+    },
+    {
+      "from": "Infra-VPNServer-SelfHosted",
+      "to": "GST-MongoDB-v6-NoticeDB-Replica1",
+      "connections": 208,
+      "bytes": 44940,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "DataRetrieval-Scripts-2-Prod",
+      "to": "CommonAPI-MongoDB-v6-Replica2",
+      "connections": 42,
+      "bytes": 44480,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Prefect-RecoJobWorkpool-Prod",
+      "to": "Redis-Server-Prod",
+      "connections": 80,
+      "bytes": 43064,
+      "port": "6379/tcp"
+    },
+    {
+      "from": "Infra-VPNServer-SelfHosted",
+      "to": "ARAP-PSQL-Replica-Prod",
+      "connections": 13,
+      "bytes": 41528,
+      "port": "5432/tcp"
+    },
+    {
+      "from": "Website-BlogBackend-Prod",
+      "to": "Elasticsearch-Node-2-Prod",
+      "connections": 31,
+      "bytes": 41492,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "DataRetrieval-Scripts-1-Prod",
+      "to": "Redis-Server-Prod",
+      "connections": 72,
+      "bytes": 40054,
+      "port": "6379/tcp"
+    },
+    {
+      "from": "DataRetrieval-Scripts-2-Prod",
+      "to": "Redis-Server-Prod",
+      "connections": 50,
+      "bytes": 37835,
+      "port": "6379/tcp"
+    },
+    {
+      "from": "ARAP-PSQL-Replica-Prod",
+      "to": "ELK-Kibana-AppMetricLogs-Prod",
+      "connections": 23,
+      "bytes": 35756,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Vanilla-ApiProxy-3-Prod",
+      "to": "Vanilla-ApiProxy-2-Prod",
+      "connections": 180,
+      "bytes": 32489,
+      "port": "0/icmp"
+    },
+    {
+      "from": "ARAP-App-2-Prod",
+      "to": "Redpanda-Broker-2-Prod",
+      "connections": 47,
+      "bytes": 27432,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "Autotax-App-QA-Preprod",
+      "to": "Reco-ScriptServer-Prod",
+      "connections": 48,
+      "bytes": 25680,
+      "port": "21/tcp"
+    },
+    {
+      "from": "Infra-VPNServer-SelfHosted",
+      "to": "Vanilla-MongoDB-v6-Replica1",
+      "connections": 48,
+      "bytes": 23188,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Autotax-App-QA-Preprod",
+      "to": "Redis-Server-Prod",
+      "connections": 65,
+      "bytes": 21617,
+      "port": "6379/tcp"
+    },
+    {
+      "from": "ApiRouter-2-Prod",
+      "to": "Redpanda-Broker-2-Prod",
+      "connections": 76,
+      "bytes": 18576,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "Infra-JumpServer-DevOps",
+      "to": "ARAP-App-1-Prod",
+      "connections": 4,
+      "bytes": 17876,
+      "port": "22/tcp"
+    },
+    {
+      "from": "ApiRouter-1-Prod",
+      "to": "Redpanda-Broker-2-Prod",
+      "connections": 61,
+      "bytes": 15594,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "Infra-VPNServer-SelfHosted",
+      "to": "CommonAPI-MongoDB-v6-Replica2",
+      "connections": 40,
+      "bytes": 12688,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "ApiRouter-1-Prod",
+      "to": "Notification-Service-Prod",
+      "connections": 6,
+      "bytes": 11246,
+      "port": "9111/tcp"
+    },
+    {
+      "from": "DataRetrieval-Scripts-2-Prod",
+      "to": "Redpanda-Broker-1-Prod",
+      "connections": 16,
+      "bytes": 9017,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "Reco-ScriptServer-Prod",
+      "to": "EDOC-MongoDB-v6-Primary",
+      "connections": 26,
+      "bytes": 6994,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Reco-ScriptServer-Prod",
+      "to": "CommonAPI-MongoDB-v6-Primary",
+      "connections": 25,
+      "bytes": 6725,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Reco-ScriptServer-Prod",
+      "to": "CommonAPI-MongoDB-v6-Replica1",
+      "connections": 25,
+      "bytes": 6725,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Reco-ScriptServer-Prod",
+      "to": "ARAP-PSQL-Master-Prod",
+      "connections": 25,
+      "bytes": 6725,
+      "port": "5432/tcp"
+    },
+    {
+      "from": "Reco-ScriptServer-Prod",
+      "to": "Notification-Service-Prod",
+      "connections": 25,
+      "bytes": 6725,
+      "port": "9111/tcp"
+    },
+    {
+      "from": "Reco-ScriptServer-Prod",
+      "to": "EDOC-MongoDB-v6-Replica2",
+      "connections": 25,
+      "bytes": 6725,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "ARAP-App-1-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Primary",
+      "connections": 6,
+      "bytes": 6500,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Reco-ScriptServer-Prod",
+      "to": "Vanilla-MongoDB-v6-Replica1",
+      "connections": 24,
+      "bytes": 6456,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Reco-ScriptServer-Prod",
+      "to": "Vanilla-MongoDB-v6-Replica2",
+      "connections": 24,
+      "bytes": 6456,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Reco-ScriptServer-Prod",
+      "to": "EDOC-MongoDB-v6-Replica1",
+      "connections": 24,
+      "bytes": 6456,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Reco-ScriptServer-Prod",
+      "to": "CommonAPI-MongoDB-v6-Replica2",
+      "connections": 23,
+      "bytes": 6187,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "MI-WatchTower-Prod",
+      "to": "Vanilla-CodeServer-4-Prod",
+      "connections": 96,
+      "bytes": 5760,
+      "port": "9100/tcp"
+    },
+    {
+      "from": "Vanilla-CodeServer-Sandbox",
+      "to": "Redis-QA-GovtApiTest-Vanilla",
+      "connections": 51,
+      "bytes": 5404,
+      "port": "6379/tcp"
+    },
+    {
+      "from": "DataRetrieval-Scripts-1-Prod",
+      "to": "Redpanda-Broker-1-Prod",
+      "connections": 8,
+      "bytes": 4896,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "DataRetrieval-Scripts-2-Prod",
+      "to": "Redpanda-Broker-2-Prod",
+      "connections": 7,
+      "bytes": 4529,
+      "port": "9093/tcp"
+    },
+    {
+      "from": "ApiRouter-2-Prod",
+      "to": "Notification-Service-Prod",
+      "connections": 2,
+      "bytes": 3732,
+      "port": "9111/tcp"
+    },
+    {
+      "from": "ARAP-App-2-Prod",
+      "to": "Postgres-ApiLimits-RedisRouter-Prod",
+      "connections": 68,
+      "bytes": 3536,
+      "port": "6379/tcp"
+    },
+    {
+      "from": "ARAP-App-1-Prod",
+      "to": "Elasticsearch-Node-1-Prod",
+      "connections": 8,
+      "bytes": 3222,
+      "port": "9200/tcp"
+    },
+    {
+      "from": "Infra-VPNServer-SelfHosted",
+      "to": "Autotax-MongoDB-v3-Replica2-Prod",
+      "connections": 3,
+      "bytes": 3179,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "ARAP-App-1-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Replica1",
+      "connections": 4,
+      "bytes": 3052,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "ARAP-App-1-Prod",
+      "to": "GST-MongoDB-v6-NoticeDB-Replica2",
+      "connections": 4,
+      "bytes": 3052,
+      "port": "27018/tcp"
+    },
+    {
+      "from": "Infra-JumpServer-DevOps",
+      "to": "GST-Backend-App-Prod",
+      "connections": 2,
+      "bytes": 1864,
+      "port": "22/tcp"
+    },
+    {
+      "from": "WebPortal-ApiPortal-Sandbox",
+      "to": "MongoDB-v6-QA-Sandbox",
+      "connections": 30,
+      "bytes": 1560,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "WebPortal-ApiPortal-Sandbox",
+      "to": "Vanilla-MongoDB-v6-Primary",
+      "connections": 22,
+      "bytes": 1144,
+      "port": "27017/tcp"
+    },
+    {
+      "from": "Vanilla-ApiProxy-3-Prod",
+      "to": "Redis-Server-Prod",
+      "connections": 8,
+      "bytes": 416,
+      "port": "6379/tcp"
+    },
+    {
+      "from": "Vanilla-ApiProxy-2-Prod",
+      "to": "Redis-Server-Prod",
+      "connections": 5,
+      "bytes": 260,
+      "port": "6379/tcp"
+    },
+    {
+      "from": "Vanilla-ApiProxy-1-Prod",
+      "to": "Redis-Server-Prod",
+      "connections": 4,
+      "bytes": 208,
+      "port": "6379/tcp"
+    }
+  ]
+}
