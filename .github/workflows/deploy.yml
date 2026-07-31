@@ -1,0 +1,34 @@
+name: deploy
+
+# Runs ONLY on our self-hosted runner (label `sre-box`), which lives on the private
+# EC2 box in ~/actions-runner-sre. Checkout uses the ephemeral job token — no PAT and
+# no repo credentials are stored on the box. Code is rsync'd into a stable app dir so
+# systemd/nginx point at a fixed path.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: sre-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, sre-box]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sync code to app dir
+        run: |
+          mkdir -p /home/rishabh/sre-copilot
+          rsync -a --delete \
+            --exclude '.git' \
+            --exclude 'backend/.env' \
+            --exclude 'backend/.venv' \
+            --exclude 'frontend/node_modules' \
+            --exclude 'frontend/.next' \
+            ./ /home/rishabh/sre-copilot/
+
+      - name: Build and (re)start
+        run: bash /home/rishabh/sre-copilot/deploy/deploy.sh

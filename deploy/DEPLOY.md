@@ -2,11 +2,25 @@
 
 Target: private EC2 box `ip-10-200-10-109`, run as user **`rishabh`** (same user `claude`
 is logged in as, so the Agent SDK inherits the subscription login → Opus 4.8).
-Serving: **nginx single-origin** → `next start` (:3000), which proxies the API to
-uvicorn (:8000) via Next rewrites. Access: VPN/security-group only.
+
+> **⚠️ Shared box — coexists with an existing project.** This box already runs
+> **`rca-claude-agent`** (uvicorn on **:8000**, fronted by nginx `agents.mastersindia.co`,
+> plus Phoenix on **:6006**). Do **NOT** touch its port 8000, its `agents.mastersindia.co`
+> nginx site, its Phoenix, or its venv. SRE Copilot uses its **own** ports to stay clear:
+>
+> | Piece | rca-claude-agent (leave alone) | **SRE Copilot** |
+> |---|---|---|
+> | Backend (uvicorn) | :8000 | **:8100** |
+> | Frontend (Next.js) | — | **:3100** |
+> | nginx | `agents.mastersindia.co` :80 | **new block on :8080** |
+> | Phoenix | :6006 | — |
+
+Serving: **nginx single-origin** on a dedicated port → `next start` (:3100), which
+proxies the API to uvicorn (:8100) via Next rewrites. Reached at
+`http://<box-ip>:8080`. Access: VPN/security-group only.
 
 Paths below assume the repo lives at `/home/rishabh/sre-copilot`. Footprint ≈ 1.1 GB
-installed + build caches; box had 5.3 GB free — fine, but the deploy script purges
+installed + build caches; box had ~4.4 GB free — fits, but the deploy script purges
 caches to be safe.
 
 ---
@@ -91,7 +105,7 @@ EnvironmentFile=/home/rishabh/sre-copilot/backend/.env
 # HOME + PATH must let the Agent SDK's CLI find the subscription login and node:
 Environment=HOME=/home/rishabh
 Environment=PATH=/home/rishabh/.local/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/home/rishabh/sre-copilot/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+ExecStart=/home/rishabh/sre-copilot/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8100
 Restart=always
 RestartSec=3
 
@@ -110,8 +124,9 @@ User=rishabh
 WorkingDirectory=/home/rishabh/sre-copilot/frontend
 Environment=HOME=/home/rishabh
 Environment=PATH=/home/rishabh/.local/bin:/usr/local/bin:/usr/bin:/bin
-Environment=PORT=3000
-# BACKEND_INTERNAL_URL defaults to http://localhost:8000 (Next rewrites target)
+Environment=PORT=3100
+# Point Next's API rewrites at OUR backend (:8100), not the default :8000 (that's rca-claude-agent!)
+Environment=BACKEND_INTERNAL_URL=http://127.0.0.1:8100
 ExecStart=/usr/bin/npm --prefix /home/rishabh/sre-copilot/frontend run start
 Restart=always
 RestartSec=3
@@ -124,7 +139,7 @@ WantedBy=multi-user.target
 sudo systemctl daemon-reload
 sudo systemctl enable --now sre-backend sre-frontend
 systemctl status sre-backend sre-frontend
-curl -s localhost:8000/ ; curl -s -o /dev/null -w '%{http_code}\n' localhost:3000/reveal-data
+curl -s localhost:8100/ ; curl -s -o /dev/null -w '%{http_code}\n' localhost:3100/reveal-data
 ```
 
 > **PATH is the #1 gotcha:** adjust the `Environment=PATH=` lines to wherever `node`
@@ -133,17 +148,24 @@ curl -s localhost:8000/ ; curl -s -o /dev/null -w '%{http_code}\n' localhost:300
 
 ---
 
-## 4. nginx (single origin, private)
+## 4. nginx (single origin, private — dedicated port, coexists with agents.mastersindia.co)
 
-`/etc/nginx/conf.d/sre-copilot.conf`:
+This box's nginx already serves `agents.mastersindia.co` and `default` on :80. We add a
+**brand-new server block on port :8080** and touch nothing else. Put it in its own file
+so it's easy to reason about and remove:
+
+`/etc/nginx/sites-available/sre-copilot` (then symlink into `sites-enabled/`):
 ```nginx
 server {
-    listen 80;
-    server_name ip-10-200-10-109;   # or your internal DNS name
+    listen 8080;                    # dedicated port — NOT :80, leaves agents.mastersindia.co alone
+    server_name _;
 
-    # everything goes to Next; Next rewrites the API paths to :8000
+    access_log /var/log/nginx/sre-copilot.access.log;
+    error_log  /var/log/nginx/sre-copilot.error.log;
+
+    # everything goes to OUR Next (:3100); Next rewrites the API paths to OUR backend (:8100)
     location / {
-        proxy_pass http://127.0.0.1:3000;
+        proxy_pass http://127.0.0.1:3100;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header Upgrade $http_upgrade;
@@ -156,45 +178,53 @@ server {
 }
 ```
 ```bash
-sudo nginx -t && sudo systemctl reload nginx
+sudo ln -s /etc/nginx/sites-available/sre-copilot /etc/nginx/sites-enabled/sre-copilot
+sudo nginx -t && sudo systemctl reload nginx    # reload (not restart) — won't drop agents.mastersindia.co
 ```
-Lock inbound to your VPN/office CIDR in the EC2 security group. Add TLS (certbot or an
-internal CA) if you want https.
+Then **open port 8080** to your VPN/office CIDR in the EC2 security group (8080 is the only
+new inbound; 80 already serves the other app). Reach the UI at `http://<box-ip>:8080`.
+Add TLS later if you want https.
 
 ---
 
 ## 5. Update / redeploy (`deploy/deploy.sh`)
 
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-cd /home/rishabh/sre-copilot
-git pull --ff-only
-bash deploy/setup.sh
-sudo systemctl restart sre-backend sre-frontend
-```
+`deploy/deploy.sh` (committed) runs `deploy/setup.sh` (rebuild) then restarts the two
+services **if their units are installed** (so the first CI run just builds cleanly).
+It does **not** `git pull` — the CI workflow rsyncs the code into `/home/rishabh/sre-copilot`
+first, so no repo credentials ever live on the box. Manual redeploy: just re-run the
+workflow (`workflow_dispatch`) or push to `main`.
 
 ---
 
-## 6. CI/CD (recommended: self-hosted runner on the box)
+## 6. CI/CD — self-hosted runner (⚠️ its OWN directory)
 
-Because the box is private/VPN-only, a GitHub-hosted runner can't reach it. Install a
-**self-hosted GitHub Actions runner** on the box (as `rishabh`), then:
+The box is private/VPN-only, so a GitHub-hosted runner can't reach it → use a
+**self-hosted runner**. **CRITICAL:** this box ALSO runs `rca-claude-agent`'s runner in
+`~/actions-runner` — **do NOT reuse that folder.** SRE copilot's runner lives in a
+separate dir **`~/actions-runner-sre`** with its own service
+(`actions.runner.rishabhsingh-cloud-sre-copilot.sre-box-runner`). Set up (as `rishabh`):
 
-`.github/workflows/deploy.yml`:
-```yaml
-name: deploy
-on: { push: { branches: [main] } }
-jobs:
-  deploy:
-    runs-on: [self-hosted, sre-box]
-    steps:
-      - uses: actions/checkout@v4
-      - run: bash deploy/deploy.sh
+```bash
+mkdir -p ~/actions-runner-sre && cd ~/actions-runner-sre
+curl -o actions-runner.tar.gz -L https://github.com/actions/runner/releases/download/v2.336.0/actions-runner-linux-x64-2.336.0.tar.gz
+tar xzf actions-runner.tar.gz
+./config.sh --url https://github.com/rishabhsingh-cloud/sre-copilot --token <REG_TOKEN> --name sre-box-runner --labels sre-box --unattended
+sudo ./svc.sh install rishabh && sudo ./svc.sh start
 ```
-The runner already has the repo path; `deploy.sh` rebuilds and restarts. Keep the
-runner's `_work` dir pruned (disk). Alternative: skip Actions and trigger `deploy.sh`
-via a cron/webhook after pushing to the private repo.
+
+The committed `.github/workflows/deploy.yml` runs on `runs-on: [self-hosted, sre-box]`,
+does `actions/checkout` (ephemeral job token — no PAT), rsyncs the tree into
+`/home/rishabh/sre-copilot` (excluding `.env`, `.venv`, `node_modules`, `.next`), then
+runs `deploy/deploy.sh`. Keep `~/actions-runner-sre/_work` pruned (disk).
+
+**Passwordless sudo for the two restarts** (so CI can restart without a TTY). `rishabh`'s
+sudo needs a password, so add a narrow drop-in — one-time, `sudo visudo -f /etc/sudoers.d/sre-deploy`:
+```
+rishabh ALL=(root) NOPASSWD: /usr/bin/systemctl restart sre-backend sre-frontend, /usr/bin/systemctl restart sre-backend, /usr/bin/systemctl restart sre-frontend
+```
+This grants *only* those exact restart commands — nothing else. (`which systemctl` to
+confirm the path is `/usr/bin/systemctl`.)
 
 ---
 
