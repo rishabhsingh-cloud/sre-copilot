@@ -61,14 +61,22 @@ _SRE_SERVER = create_sdk_mcp_server(
     name="sre", version="1.0.0", tools=[_make_tool(s) for s in agent.TOOLS])
 
 # CloudWatch MCP as a stdio subprocess managed by the SDK (replaces the custom bridge
-# for the SDK path). AWS creds come from the inherited ~/.aws profile.
+# for the SDK path). The MCP stdio launcher does NOT inherit the parent's full env, so
+# AWS creds must be forwarded explicitly — from a ~/.aws profile (AWS_PROFILE), static
+# keys in .env, or an instance role (no keys needed; IMDS is reachable from the child).
+_region = os.getenv("AWS_REGION", "ap-south-1")
+_cw_env = {
+    "FASTMCP_LOG_LEVEL": "ERROR",
+    "AWS_REGION": _region,
+    "AWS_DEFAULT_REGION": _region,
+}
+for _k in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
+           "AWS_PROFILE", "AWS_SHARED_CREDENTIALS_FILE", "HOME"):
+    if os.environ.get(_k):
+        _cw_env[_k] = os.environ[_k]
 _MCP_SERVERS = {"sre": _SRE_SERVER}
 if os.getenv("ENABLE_CLOUDWATCH_MCP", "1") != "0" and os.path.exists(_CW_CMD):
-    _MCP_SERVERS["cloudwatch"] = {
-        "command": _CW_CMD,
-        "args": [],
-        "env": {"FASTMCP_LOG_LEVEL": "ERROR", "AWS_REGION": os.getenv("AWS_REGION", "ap-south-1")},
-    }
+    _MCP_SERVERS["cloudwatch"] = {"command": _CW_CMD, "args": [], "env": _cw_env}
 
 # The SDK namespaces tools as mcp__<server>__<tool>; tell the model where things live.
 SDK_SYSTEM = agent.SYSTEM + """
