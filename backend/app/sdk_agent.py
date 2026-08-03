@@ -78,11 +78,18 @@ _MCP_SERVERS = {"sre": _SRE_SERVER}
 if os.getenv("ENABLE_CLOUDWATCH_MCP", "1") != "0" and os.path.exists(_CW_CMD):
     _MCP_SERVERS["cloudwatch"] = {"command": _CW_CMD, "args": [], "env": _cw_env}
 if os.getenv("ENABLE_AWS_KNOWLEDGE_MCP", "1") != "0":
-    # Remote streamable-HTTP MCP (public, no auth): official AWS docs / best-practices /
-    # API references, so the agent can confirm error meanings, service limits, and
-    # recommended remediation during a diagnosis. Read-only.
+    # Official AWS docs / best-practices / API references (public, read-only). The
+    # endpoint is remote streamable-HTTP, but the SDK's bundled CLI doesn't complete
+    # native remote-HTTP MCP handshakes (they hang in "pending"); only STDIO servers
+    # connect. So bridge it through `mcp-remote` as a stdio server. Needs node/npx on
+    # PATH — forward PATH+HOME since the MCP stdio launcher doesn't inherit the full env.
     _MCP_SERVERS["aws_knowledge"] = {
-        "type": "http", "url": os.getenv("AWS_KNOWLEDGE_MCP_URL", "https://knowledge-mcp.global.api.aws")}
+        "command": "npx",
+        "args": ["-y", "mcp-remote",
+                 os.getenv("AWS_KNOWLEDGE_MCP_URL", "https://knowledge-mcp.global.api.aws")],
+        "env": {"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                "HOME": os.environ.get("HOME", "")},
+    }
 
 # The SDK namespaces tools as mcp__<server>__<tool>; tell the model where things live.
 SDK_SYSTEM = agent.SYSTEM + """
