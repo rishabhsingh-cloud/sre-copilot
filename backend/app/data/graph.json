@@ -4,7 +4,7 @@
   "counts": {
     "nodes": 167,
     "edges": 305,
-    "instances_wired": 92,
+    "instances_wired": 90,
     "albs_wired": 27
   },
   "nodes": [
@@ -1144,6 +1144,7 @@
         "target_groups": [
           "ARAP-API-FORWARD",
           "Pro-ARAPGroup",
+          "accounts-TG",
           "frontend-api-v2-1-TG",
           "gst-frontend-TG",
           "pre-arapback-TG",
@@ -1386,6 +1387,8 @@
         "dns": "AutoTaxAPI-667415440.ap-south-1.elb.amazonaws.com",
         "target_groups": [
           "AutoTaxAPI",
+          "eway-einvoice-vanilla-TG",
+          "eway-einvoice-vanilla-autotax-tg",
           "vanilla-refactored-tg",
           "vanilla-refactored2-tg",
           "vanillaAutotax-refactored3-tg"
@@ -1810,6 +1813,8 @@
         "scheme": "internal",
         "dns": "internal-vanilla-api-internal-604387320.ap-south-1.elb.amazonaws.com",
         "target_groups": [
+          "eway-einvoice-vanilla-inter-TG",
+          "eway-internal-test-vanilla",
           "vanilla-internal-TG",
           "vanilla-refactored-internal-tg",
           "vanilla-refactored2-internaltg",
@@ -3013,7 +3018,7 @@
         "private_ip": "10.200.11.113",
         "az": "ap-south-1a",
         "vpc": "vpc-42b3ec2b",
-        "state": "running",
+        "state": "stopped",
         "type": "c6a.xlarge"
       }
     },
@@ -3199,15 +3204,7 @@
       "source_file": "platform-gst.md",
       "file_type": "document",
       "degree": 2,
-      "kind": "instance",
-      "selectors": {
-        "instance_id": "i-080ebd44023f50cfe",
-        "private_ip": "10.200.11.66",
-        "az": "ap-south-1a",
-        "vpc": "vpc-42b3ec2b",
-        "state": "running",
-        "type": "m5.xlarge"
-      }
+      "kind": "concept"
     },
     {
       "id": "docs_platform_gst_gst_aiagents",
@@ -3269,8 +3266,8 @@
         "private_ip": "10.200.10.20",
         "az": "ap-south-1b",
         "vpc": "vpc-42b3ec2b",
-        "state": "stopped",
-        "type": "m5.large"
+        "state": "running",
+        "type": "m5.xlarge"
       }
     },
     {
@@ -3398,7 +3395,7 @@
         "az": "ap-south-1a",
         "vpc": "vpc-42b3ec2b",
         "state": "running",
-        "type": "t3a.medium"
+        "type": "c5a.xlarge"
       }
     },
     {
@@ -3919,15 +3916,7 @@
       "source_file": "platform-observability.md",
       "file_type": "document",
       "degree": 2,
-      "kind": "instance",
-      "selectors": {
-        "instance_id": "i-0e4a602bb01c556b7",
-        "private_ip": "10.200.11.9",
-        "az": "ap-south-1a",
-        "vpc": "vpc-42b3ec2b",
-        "state": "running",
-        "type": "t3.large"
-      }
+      "kind": "concept"
     },
     {
       "id": "docs_platform_observability_mi_watchtower_prod",

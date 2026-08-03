@@ -1,7 +1,7 @@
 {
   "account": "937341224138",
   "region": "ap-south-1",
-  "generated_by": "manual-seed (replace via sync.sync_topology)",
+  "generated_by": "sync.sync_topology (enriched)",
   "note": "Selectors map a service to its live signals. ip = private IPs used in CloudWatch alarm names; target_groups = ELBv2 TG names resolved to ARNs at query time.",
   "services": [
     {
@@ -10,12 +10,121 @@
       "product": "CommonAPI",
       "criticality": "high",
       "nodes": [
-        { "id": "internet", "label": "Internet", "type": "edge", "sub": "public" },
-        { "id": "alb", "label": "commonapi-prod", "type": "alb", "sub": "internet-facing ALB", "target_groups": ["commonapi-prod-TG", "commonapi-test-TG"] },
-        { "id": "app", "label": "CommonAPI-App", "type": "app", "sub": "App 1 / 2", "ips": ["10.200.10.9", "10.200.11.98"] },
-        { "id": "db", "label": "CommonAPI Mongo", "type": "db", "sub": "Primary + 2 replicas", "role": "mongodb", "ips": ["10.200.10.31", "10.200.10.15", "10.200.10.85"] }
+        {
+          "id": "internet",
+          "label": "Internet",
+          "type": "edge",
+          "sub": "public"
+        },
+        {
+          "id": "alb",
+          "label": "commonapi-prod",
+          "type": "alb",
+          "sub": "internet-facing ALB",
+          "target_groups": [
+            "commonapi-prod-TG",
+            "commonapi-test-TG"
+          ],
+          "_live_target_groups": [
+            {
+              "target_group": "commonapi-prod-TG",
+              "healthy": 1,
+              "total": 1,
+              "states": [
+                "healthy"
+              ]
+            },
+            {
+              "target_group": "commonapi-test-TG",
+              "healthy": 1,
+              "total": 1,
+              "states": [
+                "healthy"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "app",
+          "label": "CommonAPI-App",
+          "type": "app",
+          "sub": "App 1 / 2",
+          "ips": [
+            "10.200.10.9",
+            "10.200.11.98"
+          ],
+          "_live_instances": [
+            {
+              "instance_id": "i-00348e9c0109625e0",
+              "name": "CommonAPI-App-1-Prod",
+              "private_ip": "10.200.11.98",
+              "state": "running",
+              "type": "t3a.large",
+              "az": "ap-south-1a"
+            },
+            {
+              "instance_id": "i-0deec206ceff1c03d",
+              "name": "CommonAPI-App-2-Prod",
+              "private_ip": "10.200.10.9",
+              "state": "running",
+              "type": "t3a.large",
+              "az": "ap-south-1b"
+            }
+          ]
+        },
+        {
+          "id": "db",
+          "label": "CommonAPI Mongo",
+          "type": "db",
+          "sub": "Primary + 2 replicas",
+          "role": "mongodb",
+          "ips": [
+            "10.200.10.31",
+            "10.200.10.15",
+            "10.200.10.85"
+          ],
+          "_live_instances": [
+            {
+              "instance_id": "i-0d46118e8b2f7d189",
+              "name": "CommonAPI-MongoDB-v6-Primary",
+              "private_ip": "10.200.10.31",
+              "state": "running",
+              "type": "c6a.xlarge",
+              "az": "ap-south-1b"
+            },
+            {
+              "instance_id": "i-0f31711928c7361bd",
+              "name": "CommonAPI-MongoDB-v6-Replica2",
+              "private_ip": "10.200.10.15",
+              "state": "running",
+              "type": "c6a.xlarge",
+              "az": "ap-south-1b"
+            },
+            {
+              "instance_id": "i-04da96dee24e30018",
+              "name": "CommonAPI-MongoDB-v6-Replica1",
+              "private_ip": "10.200.10.85",
+              "state": "running",
+              "type": "c6a.xlarge",
+              "az": "ap-south-1b"
+            }
+          ]
+        }
       ],
-      "edges": [["internet", "alb"], ["alb", "app"], ["app", "db"]]
+      "edges": [
+        [
+          "internet",
+          "alb"
+        ],
+        [
+          "alb",
+          "app"
+        ],
+        [
+          "app",
+          "db"
+        ]
+      ]
     },
     {
       "id": "gst",
@@ -23,13 +132,100 @@
       "product": "GST",
       "criticality": "critical",
       "nodes": [
-        { "id": "internet", "label": "Internet", "type": "edge", "sub": "public" },
-        { "id": "dns", "label": "Route53", "type": "dns", "sub": "gstapi.in" },
-        { "id": "alb", "label": "Demo-Enterprise-GST-ALB", "type": "alb", "sub": "internet-facing", "target_groups": ["Demo-Enterprise-GST-TG", "gst-backend1-TG"] },
-        { "id": "app", "label": "GST-Backend", "type": "app", "sub": "App + consumers" },
-        { "id": "db", "label": "GST NoticeDB Mongo", "type": "db", "sub": "Primary + 2 replicas", "role": "mongodb", "ips": ["10.200.11.120", "10.200.11.19"] }
+        {
+          "id": "internet",
+          "label": "Internet",
+          "type": "edge",
+          "sub": "public"
+        },
+        {
+          "id": "dns",
+          "label": "Route53",
+          "type": "dns",
+          "sub": "gstapi.in"
+        },
+        {
+          "id": "alb",
+          "label": "Demo-Enterprise-GST-ALB",
+          "type": "alb",
+          "sub": "internet-facing",
+          "target_groups": [
+            "Demo-Enterprise-GST-TG",
+            "gst-backend1-TG"
+          ],
+          "_live_target_groups": [
+            {
+              "target_group": "Demo-Enterprise-GST-TG",
+              "healthy": 1,
+              "total": 1,
+              "states": [
+                "healthy"
+              ]
+            },
+            {
+              "target_group": "gst-backend1-TG",
+              "healthy": 1,
+              "total": 1,
+              "states": [
+                "healthy"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "app",
+          "label": "GST-Backend",
+          "type": "app",
+          "sub": "App + consumers"
+        },
+        {
+          "id": "db",
+          "label": "GST NoticeDB Mongo",
+          "type": "db",
+          "sub": "Primary + 2 replicas",
+          "role": "mongodb",
+          "ips": [
+            "10.200.11.120",
+            "10.200.11.19"
+          ],
+          "_live_instances": [
+            {
+              "instance_id": "i-068bd27625397d32f",
+              "name": "GST-MongoDB-v6-NoticeDB-Primary",
+              "private_ip": "10.200.11.120",
+              "state": "running",
+              "type": "c5a.8xlarge",
+              "az": "ap-south-1a"
+            },
+            {
+              "instance_id": "i-08bfe98758f3b5e3e",
+              "name": "GST-MongoDB-v6-NoticeDB-Replica1",
+              "private_ip": "10.200.11.19",
+              "state": "running",
+              "type": "c5a.8xlarge",
+              "az": "ap-south-1a"
+            }
+          ]
+        }
       ],
-      "edges": [["internet", "dns"], ["dns", "alb"], ["alb", "app"], ["app", "db"]]
+      "edges": [
+        [
+          "internet",
+          "dns"
+        ],
+        [
+          "dns",
+          "alb"
+        ],
+        [
+          "alb",
+          "app"
+        ],
+        [
+          "app",
+          "db"
+        ]
+      ]
     },
     {
       "id": "vanilla",
@@ -37,12 +233,81 @@
       "product": "Vanilla",
       "criticality": "high",
       "nodes": [
-        { "id": "internet", "label": "Internet", "type": "edge", "sub": "public" },
-        { "id": "alb", "label": "sandbox-vanilla-alb", "type": "alb", "sub": "internet-facing", "target_groups": ["vanilla-container-tg"] },
-        { "id": "proxy", "label": "Vanilla-ApiProxy", "type": "app", "sub": "Proxy 1-3" },
-        { "id": "db", "label": "Vanilla Mongo", "type": "db", "sub": "Primary + 2 replicas", "role": "mongodb", "ips": ["10.200.11.70", "10.200.11.87"] }
+        {
+          "id": "internet",
+          "label": "Internet",
+          "type": "edge",
+          "sub": "public"
+        },
+        {
+          "id": "alb",
+          "label": "sandbox-vanilla-alb",
+          "type": "alb",
+          "sub": "internet-facing",
+          "target_groups": [
+            "vanilla-container-tg"
+          ],
+          "_live_target_groups": [
+            {
+              "target_group": "vanilla-container-tg",
+              "healthy": 1,
+              "total": 1,
+              "states": [
+                "healthy"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "proxy",
+          "label": "Vanilla-ApiProxy",
+          "type": "app",
+          "sub": "Proxy 1-3"
+        },
+        {
+          "id": "db",
+          "label": "Vanilla Mongo",
+          "type": "db",
+          "sub": "Primary + 2 replicas",
+          "role": "mongodb",
+          "ips": [
+            "10.200.11.70",
+            "10.200.11.87"
+          ],
+          "_live_instances": [
+            {
+              "instance_id": "i-055d10e4ab9b11f62",
+              "name": "Vanilla-MongoDB-v6-Primary",
+              "private_ip": "10.200.11.70",
+              "state": "running",
+              "type": "m4.xlarge",
+              "az": "ap-south-1a"
+            },
+            {
+              "instance_id": "i-09846431563125b53",
+              "name": "Vanilla-MongoDB-v6-Replica2",
+              "private_ip": "10.200.11.87",
+              "state": "running",
+              "type": "m4.xlarge",
+              "az": "ap-south-1a"
+            }
+          ]
+        }
       ],
-      "edges": [["internet", "alb"], ["alb", "proxy"], ["proxy", "db"]]
+      "edges": [
+        [
+          "internet",
+          "alb"
+        ],
+        [
+          "alb",
+          "proxy"
+        ],
+        [
+          "proxy",
+          "db"
+        ]
+      ]
     },
     {
       "id": "arap",
@@ -50,12 +315,68 @@
       "product": "ARAP",
       "criticality": "high",
       "nodes": [
-        { "id": "internet", "label": "Internet", "type": "edge", "sub": "public" },
-        { "id": "alb", "label": "Pro-ARAP", "type": "alb", "sub": "internet-facing", "target_groups": ["Pro-ARAPGroup", "qa-admin-routing-TG"] },
-        { "id": "app", "label": "ARAP-App", "type": "app", "sub": "App 1-3" },
-        { "id": "db", "label": "ARAP PostgreSQL", "type": "db", "sub": "Master + Replica", "role": "postgresql" }
+        {
+          "id": "internet",
+          "label": "Internet",
+          "type": "edge",
+          "sub": "public"
+        },
+        {
+          "id": "alb",
+          "label": "Pro-ARAP",
+          "type": "alb",
+          "sub": "internet-facing",
+          "target_groups": [
+            "Pro-ARAPGroup",
+            "qa-admin-routing-TG"
+          ],
+          "_live_target_groups": [
+            {
+              "target_group": "Pro-ARAPGroup",
+              "healthy": 1,
+              "total": 1,
+              "states": [
+                "healthy"
+              ]
+            },
+            {
+              "target_group": "qa-admin-routing-TG",
+              "healthy": 0,
+              "total": 1,
+              "states": [
+                "unhealthy"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "app",
+          "label": "ARAP-App",
+          "type": "app",
+          "sub": "App 1-3"
+        },
+        {
+          "id": "db",
+          "label": "ARAP PostgreSQL",
+          "type": "db",
+          "sub": "Master + Replica",
+          "role": "postgresql"
+        }
       ],
-      "edges": [["internet", "alb"], ["alb", "app"], ["app", "db"]]
+      "edges": [
+        [
+          "internet",
+          "alb"
+        ],
+        [
+          "alb",
+          "app"
+        ],
+        [
+          "app",
+          "db"
+        ]
+      ]
     },
     {
       "id": "edoc",
@@ -63,12 +384,72 @@
       "product": "EDOC",
       "criticality": "high",
       "nodes": [
-        { "id": "internet", "label": "Internet", "type": "edge", "sub": "public" },
-        { "id": "alb", "label": "edoc-frontend", "type": "alb", "sub": "internet-facing", "target_groups": ["edoc-front-tg"] },
-        { "id": "app", "label": "EDOC-App", "type": "app", "sub": "App 1-3 + executors", "ips": ["10.200.10.14"] },
-        { "id": "db", "label": "EDOC Mongo", "type": "db", "sub": "Primary + 2 replicas", "role": "mongodb" }
+        {
+          "id": "internet",
+          "label": "Internet",
+          "type": "edge",
+          "sub": "public"
+        },
+        {
+          "id": "alb",
+          "label": "edoc-frontend",
+          "type": "alb",
+          "sub": "internet-facing",
+          "target_groups": [
+            "edoc-front-tg"
+          ],
+          "_live_target_groups": [
+            {
+              "target_group": "edoc-front-tg",
+              "healthy": 1,
+              "total": 1,
+              "states": [
+                "healthy"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "app",
+          "label": "EDOC-App",
+          "type": "app",
+          "sub": "App 1-3 + executors",
+          "ips": [
+            "10.200.10.14"
+          ],
+          "_live_instances": [
+            {
+              "instance_id": "i-00b381edeb6a4e86d",
+              "name": "EDOC-App-1-Prod",
+              "private_ip": "10.200.10.14",
+              "state": "running",
+              "type": "c6a.xlarge",
+              "az": "ap-south-1b"
+            }
+          ]
+        },
+        {
+          "id": "db",
+          "label": "EDOC Mongo",
+          "type": "db",
+          "sub": "Primary + 2 replicas",
+          "role": "mongodb"
+        }
       ],
-      "edges": [["internet", "alb"], ["alb", "app"], ["app", "db"]]
+      "edges": [
+        [
+          "internet",
+          "alb"
+        ],
+        [
+          "alb",
+          "app"
+        ],
+        [
+          "app",
+          "db"
+        ]
+      ]
     },
     {
       "id": "autotax",
@@ -76,12 +457,69 @@
       "product": "Autotax",
       "criticality": "high",
       "nodes": [
-        { "id": "internet", "label": "Internet", "type": "edge", "sub": "public" },
-        { "id": "alb", "label": "AutoTaxPro", "type": "alb", "sub": "internet-facing", "target_groups": ["AutoTaxProGroup", "AutoTaxAPI"] },
-        { "id": "app", "label": "Autotax-Pro", "type": "app", "sub": "Pro 1 / 2" },
-        { "id": "db", "label": "Autotax Mongo v3", "type": "db", "sub": "Primary + 2 replicas", "role": "mongodb" }
+        {
+          "id": "internet",
+          "label": "Internet",
+          "type": "edge",
+          "sub": "public"
+        },
+        {
+          "id": "alb",
+          "label": "AutoTaxPro",
+          "type": "alb",
+          "sub": "internet-facing",
+          "target_groups": [
+            "AutoTaxProGroup",
+            "AutoTaxAPI"
+          ],
+          "_live_target_groups": [
+            {
+              "target_group": "AutoTaxProGroup",
+              "healthy": 1,
+              "total": 1,
+              "states": [
+                "healthy"
+              ]
+            },
+            {
+              "target_group": "AutoTaxAPI",
+              "healthy": 2,
+              "total": 2,
+              "states": [
+                "healthy",
+                "healthy"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "app",
+          "label": "Autotax-Pro",
+          "type": "app",
+          "sub": "Pro 1 / 2"
+        },
+        {
+          "id": "db",
+          "label": "Autotax Mongo v3",
+          "type": "db",
+          "sub": "Primary + 2 replicas",
+          "role": "mongodb"
+        }
       ],
-      "edges": [["internet", "alb"], ["alb", "app"], ["app", "db"]]
+      "edges": [
+        [
+          "internet",
+          "alb"
+        ],
+        [
+          "alb",
+          "app"
+        ],
+        [
+          "app",
+          "db"
+        ]
+      ]
     },
     {
       "id": "qa-router",
@@ -89,23 +527,104 @@
       "product": "shared",
       "criticality": "low",
       "nodes": [
-        { "id": "internet", "label": "Internet", "type": "edge", "sub": "public" },
-        { "id": "alb", "label": "qa-router-elb", "type": "alb", "sub": "internet-facing", "target_groups": ["qa-router-TG"] },
-        { "id": "app", "label": "QA backend", "type": "app", "sub": "single instance" }
+        {
+          "id": "internet",
+          "label": "Internet",
+          "type": "edge",
+          "sub": "public"
+        },
+        {
+          "id": "alb",
+          "label": "qa-router-elb",
+          "type": "alb",
+          "sub": "internet-facing",
+          "target_groups": [
+            "qa-router-TG"
+          ],
+          "_live_target_groups": [
+            {
+              "target_group": "qa-router-TG",
+              "healthy": 0,
+              "total": 1,
+              "states": [
+                "unhealthy"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "app",
+          "label": "QA backend",
+          "type": "app",
+          "sub": "single instance"
+        }
       ],
-      "edges": [["internet", "alb"], ["alb", "app"]]
+      "edges": [
+        [
+          "internet",
+          "alb"
+        ],
+        [
+          "alb",
+          "app"
+        ]
+      ]
     }
   ],
   "shared_infra": [
-    { "id": "redis", "label": "Redis-Server-Prod", "role": "cache", "consumers": ["commonapi", "vanilla", "arap"] },
-    { "id": "rabbitmq", "label": "RabbitMQ-Server", "role": "queue", "consumers": ["arap", "edoc"] },
-    { "id": "kafka", "label": "Redpanda-Broker", "role": "queue", "consumers": ["gst", "edoc"] },
-    { "id": "elasticsearch", "label": "Elasticsearch-prod", "role": "search", "ips": ["10.200.11.92"], "consumers": ["gst", "vanilla"] },
-    { "id": "prefect", "label": "Prefect", "role": "orchestration", "consumers": ["notice", "gst"] }
+    {
+      "id": "redis",
+      "label": "Redis-Server-Prod",
+      "role": "cache",
+      "consumers": [
+        "commonapi",
+        "vanilla",
+        "arap"
+      ]
+    },
+    {
+      "id": "rabbitmq",
+      "label": "RabbitMQ-Server",
+      "role": "queue",
+      "consumers": [
+        "arap",
+        "edoc"
+      ]
+    },
+    {
+      "id": "kafka",
+      "label": "Redpanda-Broker",
+      "role": "queue",
+      "consumers": [
+        "gst",
+        "edoc"
+      ]
+    },
+    {
+      "id": "elasticsearch",
+      "label": "Elasticsearch-prod",
+      "role": "search",
+      "ips": [
+        "10.200.11.92"
+      ],
+      "consumers": [
+        "gst",
+        "vanilla"
+      ]
+    },
+    {
+      "id": "prefect",
+      "label": "Prefect",
+      "role": "orchestration",
+      "consumers": [
+        "notice",
+        "gst"
+      ]
+    }
   ],
   "known_risks": [
     "AZ-1a concentration: most Mongo/ES replica-set members are in ap-south-1a; no third AZ.",
-    "Self-managed databases on EC2 (no managed failover) — never blind-reboot a Mongo/PSQL primary.",
+    "Self-managed databases on EC2 (no managed failover) \u2014 never blind-reboot a Mongo/PSQL primary.",
     "Disk-full host 10.200.10.42 has fired DiskSpaceUtilization in the past.",
     "7 target groups have run 100% unhealthy (qa-router-TG, qa-arap-routing, qarouting, commonapi-test-TG, metabase-tg, rabbitmq-tg, qa-admin-routing-TG)."
   ]
