@@ -77,6 +77,12 @@ for _k in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
 _MCP_SERVERS = {"sre": _SRE_SERVER}
 if os.getenv("ENABLE_CLOUDWATCH_MCP", "1") != "0" and os.path.exists(_CW_CMD):
     _MCP_SERVERS["cloudwatch"] = {"command": _CW_CMD, "args": [], "env": _cw_env}
+if os.getenv("ENABLE_AWS_KNOWLEDGE_MCP", "1") != "0":
+    # Remote streamable-HTTP MCP (public, no auth): official AWS docs / best-practices /
+    # API references, so the agent can confirm error meanings, service limits, and
+    # recommended remediation during a diagnosis. Read-only.
+    _MCP_SERVERS["aws_knowledge"] = {
+        "type": "http", "url": os.getenv("AWS_KNOWLEDGE_MCP_URL", "https://knowledge-mcp.global.api.aws")}
 
 # The SDK namespaces tools as mcp__<server>__<tool>; tell the model where things live.
 SDK_SYSTEM = agent.SYSTEM + """
@@ -84,9 +90,10 @@ SDK_SYSTEM = agent.SYSTEM + """
 TOOL NAMESPACES (Agent SDK): your tools are prefixed by their server.
 - SRE tools -> mcp__sre__<name>: get_topology, list_firing_alarms, get_service_health, find_resource, get_metric, newrelic_nrql, present_diagnosis.
 - CloudWatch tools -> mcp__cloudwatch__<name>: get_active_alarms, get_alarm_history, get_metric_data, analyze_metric, describe_log_groups, analyze_log_group, execute_log_insights_query, and related. Use these where the guidance above says "cw_...".
+- AWS Knowledge tools -> mcp__aws_knowledge__<name>: search and read OFFICIAL AWS documentation / best-practices / API references (read-only, public). Use to confirm what a service error or metric means, check service limits/quotas, or ground a remediation in AWS guidance — cite the doc when you rely on it. This is reference knowledge, NOT the customer's live infra; never treat doc examples as facts about this fleet.
 You have NO shell/file tools — reason only from these read-only tools."""
 
-_ALLOWED = ["mcp__sre__*", "mcp__cloudwatch__*"]
+_ALLOWED = ["mcp__sre__*", "mcp__cloudwatch__*", "mcp__aws_knowledge__*"]
 
 
 async def run(question: str, resume: str | None = None) -> tuple[dict, str | None]:
