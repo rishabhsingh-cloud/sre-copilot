@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { chat, resetChat, type Diagnosis } from "../lib/api";
+import { chat, resetChat, listChats, getHistory, type Diagnosis, type ChatSummary } from "../lib/api";
 
 // Minimal, dependency-free inline Markdown: **bold** and `code`. Newlines/bullets
 // are preserved by the bubble's white-space: pre-wrap. Enough to stop the model's
@@ -29,6 +29,16 @@ const SEVERITY: Record<string, { bg: string; text: string; label: string }> = {
 };
 const EXAMPLES = ["Is anything down right now?", "Why is CommonAPI alerting?", "Is the GST platform healthy?"];
 const STORE_KEY = "sre.chat.v1";
+
+function timeAgo(iso: string): string {
+  const t = new Date(iso).getTime();
+  if (!t) return "";
+  const s = Math.max(0, (Date.now() - t) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  return `${Math.floor(s / 86400)}d ago`;
+}
 
 // Derive a single highlight token from a diagnosis. Map node names are hyphenated
 // topology names (ApiRouter-1-Prod, ARAP-App-1-Prod, Elasticsearch-Node-1-Prod) and
@@ -101,6 +111,7 @@ export default function Page() {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
   const [hydrated, setHydrated] = useState(false);
+  const [chats, setChats] = useState<ChatSummary[]>([]);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<HTMLIFrameElement | null>(null);
 
@@ -134,6 +145,33 @@ export default function Page() {
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, loading]);
 
+  const refreshChats = () => { listChats().then(setChats).catch(() => {}); };
+  useEffect(() => { refreshChats(); }, []);
+
+  // Open a past conversation: load its transcript, resume its session, re-highlight the map.
+  async function openChat(id: string) {
+    if (loading || id === sessionId) return;
+    try {
+      const msgs = (await getHistory(id)) as Msg[];
+      setMessages(msgs);
+      setSessionId(id);
+      setErr("");
+      const lastDiag = [...msgs].reverse().find(
+        (m) => m.role === "assistant" && (m as { kind?: string }).kind === "diagnosis"
+      ) as Extract<Msg, { kind: "diagnosis" }> | undefined;
+      highlightOnMap(lastDiag ? highlightTerm(lastDiag.diagnosis) : "");
+    } catch {
+      setErr("Couldn't load that conversation.");
+    }
+  }
+
+  async function deleteChat(id: string, e: { stopPropagation: () => void }) {
+    e.stopPropagation();
+    await resetChat(id);
+    if (id === sessionId) { setMessages([]); setSessionId(null); highlightOnMap(""); }
+    refreshChats();
+  }
+
   async function send(question: string) {
     const qq = question.trim();
     if (!qq || loading) return;
@@ -148,6 +186,7 @@ export default function Page() {
         ? { role: "assistant", kind: "diagnosis", diagnosis: reply.diagnosis }
         : { role: "assistant", kind: "text", text: reply.text }]);
       if (reply.kind === "diagnosis") highlightOnMap(highlightTerm(reply.diagnosis));
+      refreshChats();   // reflect the new/updated conversation in the history sidebar
     } catch {
       setErr("The agent request failed — check the backend logs and your ANTHROPIC_API_KEY.");
     } finally {
@@ -155,12 +194,13 @@ export default function Page() {
     }
   }
 
+  // Start a fresh conversation. Does NOT delete the current one — it stays in history.
   function newChat() {
-    resetChat(sessionId);
     setMessages([]);
     setSessionId(null);
     setErr("");
     highlightOnMap("");
+    refreshChats();
   }
 
   const empty = messages.length === 0;
@@ -174,6 +214,37 @@ export default function Page() {
       </header>
 
       <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
+        <aside style={{ width: 230, borderRight: "1px solid #e6e6e3", background: "#fafafa", display: "flex", flexDirection: "column", minHeight: 0 }}>
+          <div style={{ padding: 12, borderBottom: "1px solid #f0f0ec" }}>
+            <button onClick={newChat}
+              style={{ width: "100%", fontSize: 13, fontWeight: 600, padding: "8px 10px", borderRadius: 8, border: "1px solid #d9d9d6", background: "#fff", color: "#333", cursor: "pointer" }}>
+              + New chat
+            </button>
+          </div>
+          <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
+            {chats.length === 0 ? (
+              <div style={{ fontSize: 12, color: "#999", padding: 14, lineHeight: 1.5 }}>No past chats yet.</div>
+            ) : chats.map((c) => {
+              const active = c.session_id === sessionId;
+              return (
+                <div key={c.session_id} onClick={() => openChat(c.session_id)} title={c.title}
+                  style={{ position: "relative", padding: "10px 12px", cursor: "pointer",
+                    borderBottom: "1px solid #f0f0ec", background: active ? "#eef1fb" : "transparent" }}>
+                  <div style={{ fontSize: 13, color: "#222", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", paddingRight: 16 }}>
+                    {c.title || "Untitled"}
+                  </div>
+                  <div style={{ fontSize: 11, color: "#999", marginTop: 2 }}>{timeAgo(c.updated_at)} · {c.messages} msg</div>
+                  <button title="Delete" onClick={(e) => deleteChat(c.session_id, e)}
+                    style={{ position: "absolute", top: 7, right: 6, border: "none", background: "transparent", color: "#c4c4c0", cursor: "pointer", fontSize: 15, lineHeight: 1 }}>
+                    ×
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          <div style={{ fontSize: 11, color: "#aaa", padding: "8px 12px", borderTop: "1px solid #f0f0ec" }}>History · durable</div>
+        </aside>
+
         <aside style={{ width: 420, borderRight: "1px solid #e6e6e3", background: "#fff", display: "flex", flexDirection: "column", minHeight: 0 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 16px", borderBottom: "1px solid #f0f0ec" }}>
             <span style={{ fontSize: 13, color: "#888" }}>Conversation</span>

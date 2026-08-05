@@ -104,3 +104,24 @@ export async function resetChat(sessionId: string | null): Promise<void> {
     body: JSON.stringify({ question: "", session_id: sessionId }),
   }).catch(() => {});
 }
+
+// Durable chat history (SQLite-backed on the server).
+export type ChatSummary = {
+  session_id: string; title: string; created_at: string; updated_at: string; messages: number;
+};
+export type StoredMsg =
+  | { role: "user"; text: string }
+  | { role: "assistant"; kind: "text"; text: string }
+  | { role: "assistant"; kind: "diagnosis"; diagnosis: Diagnosis };
+
+export async function listChats(): Promise<ChatSummary[]> {
+  const r = await fetch(`${BASE}/chat/list`);
+  if (!r.ok) throw new Error("failed to list chats");
+  return (await r.json()).sessions ?? [];
+}
+
+export async function getHistory(sessionId: string): Promise<StoredMsg[]> {
+  const r = await fetch(`${BASE}/chat/history/${encodeURIComponent(sessionId)}`);
+  if (!r.ok) throw new Error("failed to load chat");
+  return (await r.json()).messages ?? [];
+}
