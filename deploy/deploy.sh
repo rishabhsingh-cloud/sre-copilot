@@ -13,7 +13,10 @@ cd "$APP"
 
 bash deploy/setup.sh
 
-if systemctl list-unit-files 2>/dev/null | grep -q '^sre-backend\.service'; then
+# Robust check: test for the unit FILE, not `systemctl list-unit-files` — the runner's
+# service env may not have systemctl on PATH, which silently sent us to the skip branch
+# (CI was rsync'ing new code but never restarting). A file test has no PATH dependency.
+if [ -f /etc/systemd/system/sre-backend.service ]; then
   # requires a passwordless sudoers rule for exactly these restarts (see DEPLOY.md §6)
   sudo systemctl restart sre-backend sre-frontend
   echo "==> restarted sre-backend + sre-frontend"
