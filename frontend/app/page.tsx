@@ -112,6 +112,7 @@ export default function Page() {
   const [err, setErr] = useState("");
   const [hydrated, setHydrated] = useState(false);
   const [chats, setChats] = useState<ChatSummary[]>([]);
+  const [histOpen, setHistOpen] = useState(true);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<HTMLIFrameElement | null>(null);
 
@@ -133,9 +134,17 @@ export default function Page() {
         setMessages(Array.isArray(d.messages) ? d.messages : []);
         setSessionId(d.sessionId ?? null);
       }
+      const ho = localStorage.getItem("sre.hist.open");
+      if (ho !== null) setHistOpen(ho === "1");
     } catch { /* ignore corrupt storage */ }
     setHydrated(true);
   }, []);
+
+  // Remember the sidebar collapsed/expanded preference.
+  useEffect(() => {
+    if (!hydrated) return;
+    try { localStorage.setItem("sre.hist.open", histOpen ? "1" : "0"); } catch { /* quota */ }
+  }, [histOpen, hydrated]);
 
   // Persist on every change (after hydration so we never clobber stored state with []).
   useEffect(() => {
@@ -214,11 +223,16 @@ export default function Page() {
       </header>
 
       <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
+        {histOpen ? (
         <aside style={{ width: 230, borderRight: "1px solid #e6e6e3", background: "#fafafa", display: "flex", flexDirection: "column", minHeight: 0 }}>
-          <div style={{ padding: 12, borderBottom: "1px solid #f0f0ec" }}>
+          <div style={{ display: "flex", gap: 6, padding: 12, borderBottom: "1px solid #f0f0ec" }}>
             <button onClick={newChat}
-              style={{ width: "100%", fontSize: 13, fontWeight: 600, padding: "8px 10px", borderRadius: 8, border: "1px solid #d9d9d6", background: "#fff", color: "#333", cursor: "pointer" }}>
+              style={{ flex: 1, fontSize: 13, fontWeight: 600, padding: "8px 10px", borderRadius: 8, border: "1px solid #d9d9d6", background: "#fff", color: "#333", cursor: "pointer" }}>
               + New chat
+            </button>
+            <button onClick={() => setHistOpen(false)} title="Collapse history"
+              style={{ padding: "0 10px", borderRadius: 8, border: "1px solid #d9d9d6", background: "#fff", color: "#888", cursor: "pointer", fontSize: 14 }}>
+              «
             </button>
           </div>
           <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
@@ -244,6 +258,15 @@ export default function Page() {
           </div>
           <div style={{ fontSize: 11, color: "#aaa", padding: "8px 12px", borderTop: "1px solid #f0f0ec" }}>History · durable</div>
         </aside>
+        ) : (
+          <div style={{ width: 40, borderRight: "1px solid #e6e6e3", background: "#fafafa", display: "flex", flexDirection: "column", alignItems: "center", gap: 12, paddingTop: 12 }}>
+            <button onClick={() => setHistOpen(true)} title="Show chat history"
+              style={{ padding: "6px 8px", borderRadius: 8, border: "1px solid #d9d9d6", background: "#fff", color: "#555", cursor: "pointer", fontSize: 14 }}>
+              »
+            </button>
+            <div style={{ writingMode: "vertical-rl", fontSize: 11, color: "#aaa", letterSpacing: 1 }}>History</div>
+          </div>
+        )}
 
         <aside style={{ width: 420, borderRight: "1px solid #e6e6e3", background: "#fff", display: "flex", flexDirection: "column", minHeight: 0 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 16px", borderBottom: "1px solid #f0f0ec" }}>
