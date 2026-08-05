@@ -1,67 +1,123 @@
-"""In-memory conversation store for the chat endpoint.
+"""Durable conversation store for the chat endpoint (SQLite).
 
-Keyed by session_id -> the full Anthropic `messages` list (user/assistant/tool
-turns). In-memory only: sessions are lost on a backend restart. The frontend keeps
-its own display transcript in localStorage, so the chat still renders after a
-restart — the agent just starts fresh (no prior context) on the next turn. Swap
-this module for Redis/DynamoDB to make agent memory survive restarts too.
+Persists two things so they survive a backend restart:
+  * the `session_id -> Claude Agent SDK session id` map (for `resume` memory), and
+  * the full transcript (user turns + assistant text/diagnosis) so past chats can be
+    listed and re-opened from any browser.
+
+The DB lives OUTSIDE the repo tree (default `~/.sre-copilot/sessions.db`, override with
+`SRE_SESSIONS_DB`) so the CI rsync/`--delete` never wipes it. One SQLite file, no extra
+infra. A connection is opened per call (WAL + busy_timeout) — fine for this low volume.
 """
 from __future__ import annotations
 
-import threading
+import json
+import os
+import sqlite3
 import uuid
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
-_LOCK = threading.Lock()
-_SESSIONS: dict[str, list[dict[str, Any]]] = {}
-# our frontend session id -> Claude Agent SDK session id (for `resume` memory)
-_SDK: dict[str, str] = {}
+_DB_PATH = Path(os.getenv("SRE_SESSIONS_DB", os.path.expanduser("~/.sre-copilot/sessions.db")))
 
 
-def sdk_session(session_id: str) -> str | None:
-    with _LOCK:
-        return _SDK.get(session_id)
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def set_sdk_session(session_id: str, sdk_id: str) -> None:
-    with _LOCK:
-        _SDK[session_id] = sdk_id
+def _conn() -> sqlite3.Connection:
+    _DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    c = sqlite3.connect(_DB_PATH, timeout=10, check_same_thread=False)
+    c.row_factory = sqlite3.Row
+    c.execute("PRAGMA journal_mode=WAL")
+    c.execute("PRAGMA busy_timeout=5000")
+    return c
 
-# Cap stored messages so a long-lived session can't grow unbounded.
-_MAX_MESSAGES = 40
+
+def _init() -> None:
+    with _conn() as c:
+        c.execute("""CREATE TABLE IF NOT EXISTS sessions (
+            session_id     TEXT PRIMARY KEY,
+            sdk_session_id TEXT,
+            title          TEXT,
+            created_at     TEXT NOT NULL,
+            updated_at     TEXT NOT NULL)""")
+        c.execute("""CREATE TABLE IF NOT EXISTS messages (
+            id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id TEXT NOT NULL,
+            role       TEXT NOT NULL,            -- 'user' | 'assistant'
+            kind       TEXT NOT NULL,            -- 'text' | 'diagnosis'
+            content    TEXT NOT NULL,            -- text, or JSON for a diagnosis
+            created_at TEXT NOT NULL)""")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_msg_session ON messages(session_id, id)")
+
+
+_init()
 
 
 def new_id() -> str:
     return uuid.uuid4().hex
 
 
-def history(session_id: str) -> list[dict[str, Any]]:
-    with _LOCK:
-        return list(_SESSIONS.get(session_id, []))
+def ensure_session(session_id: str, title: str = "") -> None:
+    """Create the session row if new (first turn sets the title from the question)."""
+    now = _now()
+    t = (title.strip()[:120] or "New chat")
+    with _conn() as c:
+        c.execute(
+            "INSERT OR IGNORE INTO sessions(session_id,title,created_at,updated_at) VALUES(?,?,?,?)",
+            (session_id, t, now, now))
 
 
-def _trim(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Keep the tail under the cap WITHOUT splitting a tool_use/tool_result pair.
-
-    A naive slice can start the list on an orphaned tool_result (assistant's
-    tool_use scrolled off) or a dangling assistant tool_use, which the Messages
-    API rejects. So we cut only at a clean boundary: a user turn whose content is
-    a plain string (a real question, not tool_result blocks)."""
-    if len(messages) <= _MAX_MESSAGES:
-        return messages
-    tail = messages[-_MAX_MESSAGES:]
-    for i, m in enumerate(tail):
-        if m.get("role") == "user" and isinstance(m.get("content"), str):
-            return tail[i:]
-    return messages  # no clean cut found — keep full rather than corrupt the list
+def sdk_session(session_id: str) -> str | None:
+    with _conn() as c:
+        row = c.execute("SELECT sdk_session_id FROM sessions WHERE session_id=?", (session_id,)).fetchone()
+        return row["sdk_session_id"] if row else None
 
 
-def save(session_id: str, messages: list[dict[str, Any]]) -> None:
-    with _LOCK:
-        _SESSIONS[session_id] = _trim(messages)
+def set_sdk_session(session_id: str, sdk_id: str) -> None:
+    with _conn() as c:
+        c.execute("UPDATE sessions SET sdk_session_id=?, updated_at=? WHERE session_id=?",
+                  (sdk_id, _now(), session_id))
+
+
+def record_message(session_id: str, role: str, kind: str, content: Any) -> None:
+    payload = content if isinstance(content, str) else json.dumps(content, default=str)
+    with _conn() as c:
+        c.execute("INSERT INTO messages(session_id,role,kind,content,created_at) VALUES(?,?,?,?,?)",
+                  (session_id, role, kind, payload, _now()))
+        c.execute("UPDATE sessions SET updated_at=? WHERE session_id=?", (_now(), session_id))
+
+
+def list_sessions(limit: int = 200) -> list[dict[str, Any]]:
+    """Past conversations, most-recent first, with a message count (for a chat list)."""
+    with _conn() as c:
+        rows = c.execute(
+            """SELECT s.session_id, s.title, s.created_at, s.updated_at,
+                      (SELECT COUNT(*) FROM messages m WHERE m.session_id=s.session_id) AS messages
+               FROM sessions s ORDER BY s.updated_at DESC LIMIT ?""", (limit,)).fetchall()
+        return [dict(r) for r in rows]
+
+
+def get_transcript(session_id: str) -> list[dict[str, Any]]:
+    """Re-openable transcript in the frontend's message shape."""
+    with _conn() as c:
+        rows = c.execute(
+            "SELECT role, kind, content FROM messages WHERE session_id=? ORDER BY id", (session_id,)).fetchall()
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        if r["role"] == "user":
+            out.append({"role": "user", "text": r["content"]})
+        elif r["kind"] == "diagnosis":
+            out.append({"role": "assistant", "kind": "diagnosis", "diagnosis": json.loads(r["content"])})
+        else:
+            out.append({"role": "assistant", "kind": "text", "text": r["content"]})
+    return out
 
 
 def reset(session_id: str) -> None:
-    with _LOCK:
-        _SESSIONS.pop(session_id, None)
-        _SDK.pop(session_id, None)
+    """Drop a conversation entirely (removes it from history)."""
+    with _conn() as c:
+        c.execute("DELETE FROM messages WHERE session_id=?", (session_id,))
+        c.execute("DELETE FROM sessions WHERE session_id=?", (session_id,))

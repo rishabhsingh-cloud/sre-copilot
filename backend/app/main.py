@@ -104,18 +104,36 @@ async def chat(body: Chat):
     if not q:
         raise HTTPException(400, "empty question")
     sid = body.session_id or sessions.new_id()
+    sessions.ensure_session(sid, title=q)          # first turn sets the title
+    sessions.record_message(sid, "user", "text", q)
     reply, sdk_sid = await sdk_agent.run(q, sessions.sdk_session(sid))
     if sdk_sid:
         sessions.set_sdk_session(sid, sdk_sid)
+    if reply.get("kind") == "diagnosis":
+        sessions.record_message(sid, "assistant", "diagnosis", reply["diagnosis"])
+    else:
+        sessions.record_message(sid, "assistant", "text", reply.get("text", ""))
     return {"session_id": sid, "reply": reply}
 
 
 @app.post("/chat/reset")
 def chat_reset(body: Chat):
-    """Drop a conversation's server-side memory (frontend still clears its own transcript)."""
+    """Delete a conversation from durable storage (removes it from history too)."""
     if body.session_id:
         sessions.reset(body.session_id)
     return {"ok": True}
+
+
+@app.get("/chat/list")
+def chat_list():
+    """Past conversations (most-recent first) — for a history sidebar. Durable across restarts."""
+    return {"sessions": sessions.list_sessions()}
+
+
+@app.get("/chat/history/{session_id}")
+def chat_history(session_id: str):
+    """Full transcript of one past conversation, in the frontend's message shape, to re-open it."""
+    return {"session_id": session_id, "messages": sessions.get_transcript(session_id)}
 
 
 @app.get("/")
