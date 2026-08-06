@@ -26,6 +26,7 @@ jobs:
             --exclude '.git' \
             --exclude 'backend/.env' \
             --exclude 'backend/.venv' \
+            --exclude 'backend/app/data' \
             --exclude 'frontend/node_modules' \
             --exclude 'frontend/.next' \
             ./ /home/rishabh/sre-copilot/

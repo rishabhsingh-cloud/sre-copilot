@@ -113,6 +113,7 @@ export default function Page() {
   const [hydrated, setHydrated] = useState(false);
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [histOpen, setHistOpen] = useState(true);
+  const [mapView, setMapView] = useState<"network" | "l7" | "aws">("network");
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<HTMLIFrameElement | null>(null);
 
@@ -332,8 +333,42 @@ export default function Page() {
           </div>
         </aside>
 
-        <main style={{ flex: 1, minWidth: 0 }}>
-          <iframe ref={mapRef} src="/reveal-map-live2.html" style={{ width: "100%", height: "100%", border: "none" }} title="Reveal Map" />
+        <main style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 12px", borderBottom: "1px solid #e6e6e3", background: "#fff" }}>
+            <span style={{ fontSize: 12, color: "#888", marginRight: 2 }}>View:</span>
+            <button onClick={() => setMapView("network")}
+              style={{ fontSize: 12, padding: "4px 12px", borderRadius: 8, cursor: "pointer",
+                border: `1px solid ${mapView === "network" ? "#2b3a8c" : "#d9d9d6"}`,
+                background: mapView === "network" ? "#eef1fb" : "#fff",
+                color: mapView === "network" ? "#2b3a8c" : "#555", fontWeight: mapView === "network" ? 600 : 400 }}>
+              Network (L3/L4)
+            </button>
+            <button onClick={() => setMapView("l7")}
+              style={{ fontSize: 12, padding: "4px 12px", borderRadius: 8, cursor: "pointer",
+                border: `1px solid ${mapView === "l7" ? "#2b3a8c" : "#d9d9d6"}`,
+                background: mapView === "l7" ? "#eef1fb" : "#fff",
+                color: mapView === "l7" ? "#2b3a8c" : "#555", fontWeight: mapView === "l7" ? 600 : 400 }}>
+              App dependencies (L7)
+            </button>
+            <button onClick={() => setMapView("aws")}
+              style={{ fontSize: 12, padding: "4px 12px", borderRadius: 8, cursor: "pointer",
+                border: `1px solid ${mapView === "aws" ? "#2b3a8c" : "#d9d9d6"}`,
+                background: mapView === "aws" ? "#eef1fb" : "#fff",
+                color: mapView === "aws" ? "#2b3a8c" : "#555", fontWeight: mapView === "aws" ? 600 : 400 }}>
+              Infrastructure (AWS)
+            </button>
+          </div>
+          <div style={{ flex: 1, position: "relative", minHeight: 0 }}>
+            <iframe ref={mapRef} src="/reveal-map-live2.html" title="Reveal Map"
+              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: "none",
+                display: mapView === "network" ? "block" : "none" }} />
+            <iframe src="/l7-map.html" title="Layer-7 Topology"
+              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: "none",
+                display: mapView === "l7" ? "block" : "none" }} />
+            <iframe src="/aws-map.html" title="AWS Infrastructure"
+              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: "none",
+                display: mapView === "aws" ? "block" : "none" }} />
+          </div>
         </main>
       </div>
     </div>

@@ -6,7 +6,7 @@
 const BACKEND = process.env.BACKEND_INTERNAL_URL || "http://localhost:8000";
 const API_PATHS = [
   "/reveal-data", "/ask", "/chat", "/chat/reset", "/chat/list",
-  "/topology", "/firing", "/graph", "/architecture", "/packing",
+  "/topology", "/topology/l7", "/topology/aws", "/firing", "/graph", "/architecture", "/packing",
 ];
 
 const nextConfig = {

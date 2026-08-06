@@ -1,0 +1,157 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AWS Infrastructure</title>
+<style>
+  :root{--ink:#111;--muted:#666;--line:#e2e2dd;--bg:#faf9f6;--card:#fff}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  #hdr{padding:9px 16px;background:var(--card);border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+  #hdr b{color:var(--ink);font-size:14px} #hdr .chip{border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-right:5px;white-space:nowrap;display:inline-block}
+  .lane{position:absolute;top:6px;font-size:11px;font-weight:600;letter-spacing:.4px;color:#9a9a95}
+  #wrap{position:relative;height:calc(100% - 46px);overflow:auto}
+  #canvas{position:relative}
+  svg#edges{position:absolute;left:0;top:0;overflow:visible}
+  .node{position:absolute;border:1px solid var(--line);border-radius:10px;background:var(--card);
+    padding:7px 10px;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.04);transition:opacity .12s}
+  .node .nm{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .node .mt{font-size:10.5px;color:var(--muted);margin-top:2px;white-space:nowrap}
+  .node .hd{position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%}
+  .host{background:#f3f1fb} .svc.ok{background:#f2fbf5} .svc.warn{background:#fdf7ec} .svc.crit{background:#fdeeee} .svc.na{background:#f5f5f2}
+  .svc.cache{background:#f0f4fb}
+  .node.dim{opacity:.12}
+  .badge{font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:1px 5px;margin-right:4px}
+  #panel{position:fixed;right:14px;top:58px;width:350px;max-height:calc(100% - 74px);overflow:auto;
+    background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:0 6px 24px rgba(0,0,0,.10);display:none}
+  #panel h3{margin:0 0 2px;font-size:14px} #panel .sub{font-size:12px;color:var(--muted);margin:2px 0 8px}
+  #panel .row{padding:6px 0;border-top:1px solid var(--line);font-size:12px}
+  #panel .x{float:right;cursor:pointer;color:var(--muted)}
+  #empty{padding:40px;color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<div id="hdr"><b>AWS Infrastructure</b> <span id="fabric"></span></div>
+<div id="wrap"><div id="canvas"><svg id="edges"></svg></div></div>
+<div id="panel"></div>
+<script>
+const ROW=60, TOP=34, H_X=18, H_W=250, S_X=560, S_W=300;
+let INV=null, SEL=null, GROUPS=[], HOSTS=[], HY={}, SYy={}, EDGES=[];
+
+function gkey(name){ if(!name) return "(unnamed)";
+  const t=String(name).replace(/[|\[\]]/g," ").split(/[-_ ]+/).filter(Boolean)
+    .filter(x=>!/^\d+$/.test(x) && !/^(prod|qa|preprod|dev|staging)$/i.test(x));
+  return t.slice(0,2).join("-") || String(name); }
+function fmt(n){ n=+n||0; return n>=1000?(n/1000).toFixed(1)+"k":String(n); }
+
+fetch("/topology/aws").then(r=>r.json()).then(build).catch(e=>{
+  document.getElementById("canvas").innerHTML='<div id="empty">Could not load AWS inventory.<br>'+e+'</div>';});
+
+function build(inv){
+  INV=inv;
+  if(!(inv.instances||[]).length){ document.getElementById("canvas").innerHTML='<div id="empty">No AWS inventory yet. Run <code>python -m sync.discover_aws</code>.</div>'; return; }
+
+  // fabric summary
+  const az={}; (inv.instances||[]).forEach(i=>{ if(i.state==="running") az[i.az]=(az[i.az]||0)+1; });
+  const F=document.getElementById("fabric");
+  const cache=(inv.elasticache||[]).length, run=(inv.instances||[]).filter(i=>i.state==="running").length;
+  F.innerHTML=[
+    `${(inv.vpcs||[]).length} VPC`, `${(inv.subnets||[]).length} subnets`,
+    Object.entries(az).map(([k,v])=>`${k}:${v}`).join("  "),
+    `${(inv.internet_gateways||[]).length} IGW`, `${(inv.nat_gateways||[]).length} NAT`,
+    `${(inv.vpn_connections||[]).length} VPN`, `${(inv.vpc_endpoints||[]).length} endpoints`,
+    `${(inv.load_balancers||[]).length} LB`, `${(inv.target_groups||[]).length} TG`,
+    `${run}/${(inv.instances||[]).length} instances up`, `${cache} ElastiCache`
+  ].map(c=>`<span class="chip">${c}</span>`).join("");
+
+  // instance -> health from TG target health
+  const ipHealth={};
+  (inv.target_groups||[]).forEach(tg=>(tg.targets||[]).forEach(t=>{ if(t.ip){ const h=t.health; ipHealth[t.ip]=worst(ipHealth[t.ip],h); }}));
+
+  // group instances by service key
+  const gmap=new Map();
+  (inv.instances||[]).forEach(i=>{ const k=gkey(i.name); if(!gmap.has(k)) gmap.set(k,{key:k,instances:[],azs:new Set()});
+    const g=gmap.get(k); g.instances.push(i); if(i.az) g.azs.add(i.az); });
+  GROUPS=[...gmap.values()].map(g=>{ let hh="na"; g.instances.forEach(i=>{ if(ipHealth[i.private_ip]) hh=worstHealth(hh,ipHealth[i.private_ip]); });
+    return {...g, health:hh}; }).sort((a,b)=>b.instances.length-a.instances.length);
+  const groupOfIp={}; GROUPS.forEach(g=>g.instances.forEach(i=>{ if(i.private_ip) groupOfIp[i.private_ip]=g.key; }));
+  // ElastiCache as extra service nodes
+  (inv.elasticache||[]).forEach(c=>GROUPS.push({key:"cache:"+c.id, cache:c, instances:[], azs:new Set(), health:"cache"}));
+
+  // ingress edges: internet-facing ALB host-rules -> group
+  const hostSet=new Set(); EDGES=[];
+  (inv.load_balancers||[]).forEach(lb=>{ const internal=(lb.scheme||"").indexOf("internal")>=0;
+    (lb.listeners||[]).forEach(ls=>(ls.rules||[]).forEach(rl=>{
+      const hosts=[]; (rl.conditions||[]).forEach(c=>{ if(c.field==="host-header")(c.values||[]).forEach(v=>hosts.push(v)); });
+      (rl.target_groups||[]).forEach(tg=>{ const grps=new Set();
+        (tg.targets||[]).forEach(t=>{ if(t.ip&&groupOfIp[t.ip]) grps.add(groupOfIp[t.ip]); });
+        hosts.forEach(h=>{ hostSet.add(h); grps.forEach(gk=>EDGES.push({host:h,gk,alb:lb.name,tg:tg.name,internal})); });
+      }); })); });
+  HOSTS=[...hostSet].sort();
+
+  layout();
+}
+function worst(a,b){ const o={healthy:0,unused:1,initial:1,draining:2,unhealthy:3}; if(a==null) return b; return (o[b]??0)>(o[a]??0)?b:a; }
+function worstHealth(a,b){ const rank={na:0,ok:1,warn:2,crit:3}; const m={healthy:"ok",unused:"warn",draining:"warn",initial:"warn",unhealthy:"crit"}; const hb=m[b]||"na"; return rank[hb]>rank[a]?hb:a; }
+const HC={ok:"#1f9d55",warn:"#d9a441",crit:"#d64545",na:"#b8b8b3"};
+
+function layout(){
+  const height=Math.max(HOSTS.length,GROUPS.length)*ROW+TOP+30, width=S_X+S_W+40;
+  const canvas=document.getElementById("canvas"); canvas.querySelectorAll(".node,.lane").forEach(n=>n.remove());
+  canvas.style.width=width+"px"; canvas.style.height=height+"px";
+  const svg=document.getElementById("edges"); svg.setAttribute("width",width); svg.setAttribute("height",height);
+  lane("INGRESS (public hostnames)",H_X); lane("SERVICES (instance groups)",S_X);
+  HY={}; SYy={}; HOSTS.forEach((h,i)=>HY[h]=TOP+i*ROW); GROUPS.forEach((g,i)=>SYy[g.key]=TOP+i*ROW);
+  HOSTS.forEach(h=>{ const el=node("host",h,H_X,HY[h],H_W,`<div class="nm">${esc(h)}</div><div class="mt"><span class="badge">ingress</span></div>`);
+    el.onclick=(e)=>{e.stopPropagation(); select("host:"+h);}; });
+  GROUPS.forEach(g=>{ if(g.cache){ node("svc cache",g.key,S_X,SYy[g.key],S_W,`<div class="nm">${esc(g.cache.id)}</div><div class="mt"><span class="badge">ElastiCache ${esc(g.cache.engine)}</span><span class="badge">${esc(g.cache.node_type)}</span></div>`); return; }
+    const azs=[...g.azs].map(a=>a.replace("ap-south-","")).join(",");
+    const el=node("svc "+g.health,g.key,S_X,SYy[g.key],S_W,
+      `<span class="hd" style="background:${HC[g.health]||'#ccc'}"></span><div class="nm">${esc(g.key)}</div>`+
+      `<div class="mt"><span class="badge">${g.instances.length} inst</span><span class="badge">AZ ${esc(azs||"?")}</span></div>`);
+    el.onclick=(e)=>{e.stopPropagation(); select("grp:"+g.key);}; });
+  document.getElementById("wrap").onclick=()=>select(null);
+  draw();
+}
+function node(cls,key,x,y,w,html){ const el=document.createElement("div"); el.className="node "+cls; el.dataset.key=key;
+  el.style.left=x+"px"; el.style.top=y+"px"; el.style.width=w+"px"; el.innerHTML=html; document.getElementById("canvas").appendChild(el); return el; }
+function lane(t,x){ const d=document.createElement("div"); d.className="lane"; d.style.left=x+"px"; d.textContent=t; document.getElementById("canvas").appendChild(d); }
+
+function draw(){ let s=""; const focHost=SEL&&SEL.startsWith("host:")?SEL.slice(5):null; const focGrp=SEL&&SEL.startsWith("grp:")?SEL.slice(4):null;
+  EDGES.forEach(e=>{ if(HY[e.host]==null||SYy[e.gk]==null) return;
+    const on=!SEL || e.host===focHost || e.gk===focGrp;
+    const x1=H_X+H_W,y1=HY[e.host]+20,x2=S_X,y2=SYy[e.gk]+20,c=(x2-x1)/2;
+    s+=`<path d="M${x1},${y1} C${x1+c},${y1} ${x2-c},${y2} ${x2},${y2}" fill="none" stroke="${(SEL&&on)?(e.internal?'#d9a441':'#2b3a8c'):'#c7ccd6'}" stroke-width="${(SEL&&on)?2:1.2}" opacity="${on?(SEL?0.9:0.4):0.05}"/>`;
+    if(SEL&&on){ const mx=(x1+x2)/2; s+=label(mx,(y1+y2)/2, (e.internal?"[internal] ":"")+e.alb+" · "+e.tg); }
+  });
+  document.getElementById("edges").innerHTML=s;
+  document.querySelectorAll(".node").forEach(n=>{ let on=!SEL;
+    if(focHost) on = n.dataset.key===focHost || EDGES.some(e=>e.host===focHost&&e.gk===n.dataset.key);
+    if(focGrp)  on = n.dataset.key===focGrp || EDGES.some(e=>e.gk===focGrp&&e.host===n.dataset.key);
+    n.classList.toggle("dim", !!SEL && !on); });
+}
+function label(x,y,t){ t=String(t); const s=t.length>46?t.slice(0,44)+"…":t; const w=s.length*6+8;
+  return `<rect x="${x-2}" y="${y-9}" width="${w}" height="16" rx="4" fill="#fff" opacity="0.92"/><text x="${x+2}" y="${y+3}" font-size="10.5" fill="#333">${esc(s)}</text>`; }
+
+function select(sel){ SEL=sel; const panel=document.getElementById("panel"); draw();
+  if(!sel){ panel.style.display="none"; return; }
+  let html=`<span class="x" onclick="select(null)">✕</span>`;
+  if(sel.startsWith("host:")){ const h=sel.slice(5); const es=EDGES.filter(e=>e.host===h);
+    html+=`<h3>${esc(h)}</h3><div class="sub">ingress routing</div>`;
+    es.forEach(e=>html+=`<div class="row">${e.internal?"[internal] ":""}${esc(e.alb)} · TG <b>${esc(e.tg)}</b> → ${esc(e.gk)}</div>`);
+  } else { const gk=sel.slice(4); const g=GROUPS.find(x=>x.key===gk);
+    if(g&&g.cache){ html+=`<h3>${esc(g.cache.id)}</h3><div class="sub">ElastiCache</div><div class="row">${esc(g.cache.engine)} · ${esc(g.cache.node_type)} · ${esc(g.cache.status)}</div>`; }
+    else if(g){ const hosts=[...new Set(EDGES.filter(e=>e.gk===gk).map(e=>e.host))];
+      html+=`<h3>${esc(gk)}</h3><div class="sub">${g.instances.length} instances · AZ ${[...g.azs].join(", ")}</div>`;
+      if(hosts.length) html+=`<div class="row"><b>ingress:</b> ${hosts.map(esc).join(", ")}</div>`;
+      g.instances.sort((a,b)=>(a.name||"").localeCompare(b.name||"")).forEach(i=>{
+        html+=`<div class="row"><div>${esc(i.name||i.id)}</div><div style="color:#888;font-size:11px">${esc(i.type)} · ${esc(i.az)} · ${esc(i.state)} · ${esc(i.private_ip||"")}${i.public_ip?" · pub "+esc(i.public_ip):""}</div></div>`; });
+    } }
+  panel.innerHTML=html; panel.style.display="block";
+}
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+</script>
+</body>
+</html>

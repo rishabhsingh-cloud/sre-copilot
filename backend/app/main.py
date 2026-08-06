@@ -36,6 +36,30 @@ def get_topology():
     return topology.load()
 
 
+@app.get("/topology/l7")
+def topology_l7():
+    """Stored Layer-7 (application) topology built by sync/build_l7 — services + datastore/
+    external edges + endpoint golden signals. Empty shape if it hasn't been built yet."""
+    import json
+    p = os.path.join(os.path.dirname(__file__), "data", "l7.json")
+    if not os.path.exists(p):
+        return {"nodes": [], "datastore_edges": [], "external_edges": [], "endpoints": [], "window": None}
+    with open(p) as fh:
+        return json.load(fh)
+
+
+@app.get("/topology/aws")
+def topology_aws():
+    """AWS-native inventory discovered by sync/discover_aws — full fleet + network fabric +
+    load-balancer ingress. Empty shape if discovery hasn't run yet."""
+    import json
+    p = os.path.join(os.path.dirname(__file__), "data", "aws_inventory.json")
+    if not os.path.exists(p):
+        return {"instances": [], "load_balancers": [], "vpcs": [], "subnets": []}
+    with open(p) as fh:
+        return json.load(fh)
+
+
 @app.get("/health/{service_id}")
 def service_health(service_id: str):
     """Raw live health for one service (bypasses the agent — handy for debugging / the graph overlay)."""

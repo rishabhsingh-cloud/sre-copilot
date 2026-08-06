@@ -22,14 +22,25 @@ _CRIT_HINTS = ("statuscheck", "unhealthy", "5xx", "unreachable", "instance_down"
 _WARN_HINTS = ("memory", "disk", "cpu", "latency", "response", "connection", "queue")
 
 
-@lru_cache(maxsize=1)
+_CACHE: dict[str, Any] = {"mtime": None, "data": None}
+
+
 def load() -> dict[str, Any]:
-    with _DATA.open() as fh:
-        return json.load(fh)
+    """Load graph.json, auto-reloading when the file's mtime changes — so a scheduled
+    refresh (sync/build_graph_from_aws + ingest_flows) is picked up without a restart."""
+    try:
+        m = _DATA.stat().st_mtime
+    except OSError:
+        m = None
+    if _CACHE["data"] is None or m != _CACHE["mtime"]:
+        with _DATA.open() as fh:
+            _CACHE["data"] = json.load(fh)
+        _CACHE["mtime"] = m
+    return _CACHE["data"]
 
 
 def reload() -> dict[str, Any]:
-    load.cache_clear()
+    _CACHE["mtime"] = None
     return load()
 
 

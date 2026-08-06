@@ -163,14 +163,26 @@ server {
     access_log /var/log/nginx/sre-copilot.access.log;
     error_log  /var/log/nginx/sre-copilot.error.log;
 
-    # everything goes to OUR Next (:3100); Next rewrites the API paths to OUR backend (:8100)
+    # API paths go STRAIGHT to the backend (:8100). Do NOT route these through Next —
+    # Next's rewrite/undici proxy times out long Opus calls at ~30s (backend needs 50-90s).
+    # nginx's 300s timeout governs instead.
+    location ~ ^/(reveal-data|ask|chat|topology|firing|graph|architecture|packing|health)(/|$) {
+        proxy_pass http://127.0.0.1:8100;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+        proxy_connect_timeout 10s;
+    }
+
+    # everything else (the UI) -> Next (:3100)
     location / {
         proxy_pass http://127.0.0.1:3100;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
-        proxy_read_timeout 180s;      # Opus diagnoses can take ~60-90s
+        proxy_read_timeout 180s;
     }
 
     # OPTIONAL private-box auth:
@@ -227,6 +239,26 @@ This grants *only* those exact restart commands — nothing else. (`which system
 confirm the path is `/usr/bin/systemctl`.)
 
 ---
+
+## 7. Keep the map data fresh (cron on the box)
+
+The sync scripts write snapshots into `backend/app/data`, which is **excluded from the deploy
+rsync** — the box owns this data and deploys never clobber it. `deploy/refresh.sh` re-runs the
+scripts on a schedule; the backend **auto-reloads changed data files (mtime)**, so no restart
+is needed. Live health (alarms / target health) is already fresh per request.
+
+Seed once after the first deploy, then install cron (as `rishabh`, no sudo):
+```bash
+bash /home/rishabh/sre-copilot/deploy/refresh.sh seed      # initial full populate (writes aws_inventory.json, graph.json, flows.json, l7.json, topology.json)
+crontab -e   # add:
+*/10 * * * *  /home/rishabh/sre-copilot/deploy/refresh.sh fast  >> /home/rishabh/.sre-copilot/refresh.log 2>&1
+5,35 * * * *  /home/rishabh/sre-copilot/deploy/refresh.sh infra >> /home/rishabh/.sre-copilot/refresh.log 2>&1
+17 2 * * *    /home/rishabh/sre-copilot/deploy/refresh.sh daily >> /home/rishabh/.sre-copilot/refresh.log 2>&1
+```
+Cadence: **flows + L7 every 10 min**, **AWS discovery → graph rebuild every 30 min** (offset
+:05/:35 so it doesn't overlap the fast tier), **topology nightly**. Log at `~/.sre-copilot/refresh.log`.
+Net: new instances/routes appear within ~30 min, traffic within ~10 min, and the map's 30s poll
+surfaces it live.
 
 ## Notes / TODO before first deploy
 - **Pin `backend/requirements.txt`** to exact versions (currently floors). Run

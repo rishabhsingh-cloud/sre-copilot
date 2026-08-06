@@ -1,0 +1,194 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Layer-7 Topology</title>
+<style>
+  :root { --ink:#111; --muted:#666; --line:#e2e2dd; --bg:#faf9f6; --card:#ffffff; }
+  * { box-sizing: border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  #hdr { display:flex; align-items:center; gap:12px; padding:10px 16px; background:var(--card);
+    border-bottom:1px solid var(--line); font-size:12px; color:var(--muted); flex-wrap:wrap; }
+  #hdr b { color:var(--ink); font-size:14px; }
+  #hint { color:#999; }
+  .lg { display:inline-flex; align-items:center; gap:5px; }
+  .dot { width:9px; height:9px; border-radius:50%; display:inline-block; }
+  .lane { position:absolute; top:6px; font-size:11px; font-weight:600; letter-spacing:.4px; color:#9a9a95; }
+  #wrap { position:relative; height:calc(100% - 44px); overflow:auto; }
+  #canvas { position:relative; }
+  svg#edges { position:absolute; left:0; top:0; overflow:visible; }
+  .node { position:absolute; border:1px solid var(--line); border-radius:10px; background:var(--card);
+    padding:7px 10px; cursor:pointer; box-shadow:0 1px 2px rgba(0,0,0,.04); transition:opacity .12s; }
+  .node .nm { font-size:12.5px; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .node .mt { font-size:10.5px; color:var(--muted); margin-top:2px; white-space:nowrap; }
+  .node .hd { position:absolute; top:8px; right:8px; width:9px; height:9px; border-radius:50%; }
+  .svc.ok{background:#f2fbf5} .svc.warn{background:#fdf7ec} .svc.crit{background:#fdeeee} .svc.na{background:#f5f5f2}
+  .tgt.datastore{background:#f0f4fb} .tgt.external{background:#f6f1fb} .tgt.messaging{background:#eafaf6}
+  .inet{background:#eef0f3; text-align:center}
+  .node.dim{opacity:.1}
+  .badge{font-size:10px; color:var(--muted); border:1px solid var(--line); border-radius:6px; padding:1px 5px; margin-right:4px}
+  .elabel{font-size:10.5px; fill:#333}
+  #panel{position:fixed; right:14px; top:56px; width:340px; max-height:calc(100% - 72px); overflow:auto;
+    background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; box-shadow:0 6px 24px rgba(0,0,0,.10); display:none}
+  #panel h3{margin:0 0 2px; font-size:14px} #panel .sub{font-size:12px; color:var(--muted); margin:2px 0 8px}
+  #panel .row{padding:7px 0; border-top:1px solid var(--line); font-size:12px}
+  #panel .ep{color:var(--ink); word-break:break-word} #panel .epm{color:var(--muted); margin-top:2px}
+  #panel .x{float:right; cursor:pointer; color:var(--muted)}
+  #empty{padding:40px; color:var(--muted); font-size:14px}
+</style>
+</head>
+<body>
+<div id="hdr">
+  <b>Layer&#8209;7 · App dependencies</b>
+  <span id="win"></span><span id="cov"></span>
+  <span id="hint">— click a service to trace its routes</span>
+  <span style="flex:1"></span>
+  <span class="lg"><span class="dot" style="background:#1f9d55"></span>ok</span>
+  <span class="lg"><span class="dot" style="background:#d9a441"></span>warn</span>
+  <span class="lg"><span class="dot" style="background:#d64545"></span>crit</span>
+  <span class="lg" style="margin-left:6px"><span class="dot" style="background:#7bbf8f"></span>service→service</span>
+  <span class="lg"><span class="dot" style="background:#8fb0e6"></span>datastore</span>
+  <span class="lg"><span class="dot" style="background:#5cc7b0"></span>messaging</span>
+  <span class="lg"><span class="dot" style="background:#b79fe0"></span>external</span>
+</div>
+<div id="wrap"><div id="canvas"><svg id="edges"></svg></div></div>
+<div id="panel"></div>
+
+<script>
+const HC={ok:"#1f9d55",warn:"#d9a441",crit:"#d64545",na:"#b8b8b3"};
+const ROW=62, TOP=34, INET_X=18, INET_W=98, SVC_X=150, SVC_W=232, DEP_X=648, DEP_W=300;
+let DATA=null, SEL=null;
+function health(n){ if(!n||n.req==null) return "na"; const e=+n.error_pct||0,p=+n.p95_ms||0;
+  if(e>1||p>3000) return "crit"; if(e>0.1||p>1500) return "warn"; return "ok"; }
+function fmt(n){ n=+n||0; return n>=1000?(n/1000).toFixed(n>=10000?0:1)+"k":String(Math.round(n)); }
+function path(v){ return String(v||"").replace(/^https?:\/\/[^/]+/,"")||"/"; }
+
+// top downstream route for service -> host (from call_urls)
+function routeFor(svc, host){
+  if(!host) return null;
+  const rows=(DATA.call_urls||[]).filter(c=>c.service===svc && c.host===host).sort((a,b)=>(+b.calls||0)-(+a.calls||0));
+  if(!rows.length) return null;
+  const p=path(rows[0].url); return p + (rows.length>1?`  +${rows.length-1}`:"");
+}
+
+fetch("/topology/l7").then(r=>r.json()).then(build).catch(e=>{
+  document.getElementById("canvas").innerHTML='<div id="empty">Could not load L7 data.<br>'+e+'</div>';});
+
+let SVCS=[], DEPS=[], IEDGES=[], DEDGES=[], INEDGES=[], SY={}, TY={}, INET_Y=0;
+
+function build(d){
+  DATA=d;
+  document.getElementById("win").textContent=d.window?("· window "+d.window):"";
+  const cov=d.coverage||{};
+  if(cov.apm_count!=null) document.getElementById("cov").textContent=
+    `· ${cov.apm_count} APM services · ${cov.fleet_real_nodes||0} fleet nodes (~${Object.keys(cov.instrumented_fleet_nodes||{}).length} instrumented)`;
+
+  const nodeBy={}; (d.nodes||[]).forEach(n=>{ if(n.service) nodeBy[n.service]=n; });
+  const dsHost={}; (d.datastore_edges||[]).forEach(e=>{ if(e.target) dsHost[e.target]=e.db_system||"datastore"; });
+  const leftNames=new Set();
+  (d.nodes||[]).forEach(n=>n.service&&leftNames.add(n.service));
+  (d.service_map||[]).forEach(e=>{ e.source&&leftNames.add(e.source); if(e.target_kind==="service"&&e.target) leftNames.add(e.target); });
+  (d.datastore_edges||[]).forEach(e=>e.service&&leftNames.add(e.service));
+  (d.messaging_edges||[]).forEach(e=>e.service&&leftNames.add(e.service));
+
+  const targets=new Map(); IEDGES=[]; DEDGES=[];
+  const T=(k,l,kind)=>{ if(!targets.has(k)) targets.set(k,{key:k,label:l,kind,calls:0}); return targets.get(k); };
+  (d.service_map||[]).forEach(e=>{ if(!e.source||!e.target) return;
+    if(e.target_kind==="service" && leftNames.has(e.target)){ IEDGES.push({src:e.source,dst:e.target,via:e.via_host}); }
+    else { let kind="external",label=e.target; if(dsHost[e.target]){kind="datastore";label=dsHost[e.target]+" · "+e.target;}
+      const k=kind+":"+e.target; T(k,label,kind); DEDGES.push({svc:e.source,tk:k,kind,host:e.target}); } });
+  (d.datastore_edges||[]).forEach(e=>{ if(!e.service||!e.target) return; const k="datastore:"+e.target;
+    const t=T(k,(e.db_system||"datastore")+" · "+e.target,"datastore"); t.calls+=+e.calls||0;
+    DEDGES.push({svc:e.service,tk:k,kind:"datastore",host:e.target}); });
+  (d.messaging_edges||[]).forEach(e=>{ if(!e.service) return; const k="messaging:"+e.system+":"+e.topic;
+    const t=T(k,(e.system||"queue")+" · "+e.topic,"messaging"); t.calls+=+e.calls||0;
+    DEDGES.push({svc:e.service,tk:k,kind:"messaging",topic:e.topic,op:e.op}); });
+
+  SVCS=[...leftNames].map(name=>({service:name,node:nodeBy[name]})).sort((a,b)=>(+((b.node||{}).req)||0)-(+((a.node||{}).req)||0));
+  DEPS=[...targets.values()].sort((a,b)=>b.calls-a.calls||a.label.localeCompare(b.label));
+  if(!SVCS.length){ document.getElementById("canvas").innerHTML='<div id="empty">No Layer&#8209;7 data. Run <code>python -m sync.build_l7</code>.</div>'; return; }
+
+  // ingress: services that receive traffic (have Transaction data) and are NOT called internally
+  const called=new Set(IEDGES.map(e=>e.dst));
+  INEDGES = SVCS.filter(s=>s.node && !called.has(s.service)).map(s=>s.service);
+
+  SY={}; TY={}; SVCS.forEach((s,i)=>SY[s.service]=TOP+i*ROW); DEPS.forEach((t,i)=>TY[t.key]=TOP+i*ROW);
+  INET_Y = TOP + (Math.max(0,(SVCS.length-1))/2)*ROW;
+
+  const height=Math.max(SVCS.length,DEPS.length)*ROW+TOP+30, width=DEP_X+DEP_W+40;
+  const canvas=document.getElementById("canvas"); canvas.querySelectorAll(".node,.lane").forEach(n=>n.remove());
+  canvas.style.width=width+"px"; canvas.style.height=height+"px";
+  document.getElementById("edges").setAttribute("width",width);
+  document.getElementById("edges").setAttribute("height",height);
+  lane("INGRESS",INET_X); lane("SERVICES",SVC_X); lane("DEPENDENCIES",DEP_X);
+
+  // Internet node
+  const inet=document.createElement("div"); inet.className="node inet"; inet.style.left=INET_X+"px";
+  inet.style.top=(INET_Y)+"px"; inet.style.width=INET_W+"px";
+  inet.innerHTML='<div class="nm">Internet</div><div class="mt">ingress</div>'; canvas.appendChild(inet);
+
+  SVCS.forEach(s=>{ const n=s.node,h=health(n),el=document.createElement("div");
+    el.className="node svc "+h; el.dataset.svc=s.service; el.style.left=SVC_X+"px"; el.style.top=SY[s.service]+"px"; el.style.width=SVC_W+"px";
+    el.innerHTML=`<span class="hd" style="background:${HC[h]}"></span><div class="nm">${esc(s.service)}</div>`+
+      (n?`<div class="mt"><span class="badge">${fmt(n.req)} req</span><span class="badge">p95 ${Math.round(+n.p95_ms||0)}ms</span><span class="badge">err ${(+n.error_pct||0).toFixed(2)}%</span></div>`
+        :`<div class="mt"><span class="badge">no live traffic</span></div>`);
+    el.onclick=(ev)=>{ ev.stopPropagation(); select(s.service); }; canvas.appendChild(el); });
+  DEPS.forEach(t=>{ const el=document.createElement("div"); el.className="node tgt "+t.kind;
+    el.style.left=DEP_X+"px"; el.style.top=TY[t.key]+"px"; el.style.width=DEP_W+"px"; el.dataset.tk=t.key;
+    el.innerHTML=`<div class="nm">${esc(t.label)}</div><div class="mt"><span class="badge">${t.kind}</span>`+(t.calls?`<span class="badge">${fmt(t.calls)} calls</span>`:``)+`</div>`;
+    canvas.appendChild(el); });
+  document.getElementById("wrap").onclick=()=>select(null);
+  draw();
+}
+
+function lane(txt,x){ const d=document.createElement("div"); d.className="lane"; d.style.left=x+"px"; d.textContent=txt;
+  document.getElementById("canvas").appendChild(d); }
+
+function draw(){
+  const svg=document.getElementById("edges"); let s="";
+  const foc=SEL;
+  // ingress edges
+  INEDGES.forEach(name=>{ if(SY[name]==null) return; const on=!foc||foc===name;
+    s+=curve(INET_X+INET_W, INET_Y+18, SVC_X, SY[name]+22, "#cfd3da", on?1.2:1.2, on?(foc?0.8:0.35):0.05); });
+  // service -> service (right-side green arcs)
+  IEDGES.forEach(e=>{ if(SY[e.src]==null||SY[e.dst]==null) return; const on=!foc||foc===e.src||foc===e.dst;
+    const xr=SVC_X+SVC_W, y1=SY[e.src]+22, y2=SY[e.dst]+22, b=30+Math.min(90,Math.abs(y1-y2)*0.35);
+    s+=`<path d="M${xr},${y1} C${xr+b},${y1} ${xr+b},${y2} ${xr},${y2}" fill="none" stroke="${(foc&&on)?'#2f9e5f':'#7bbf8f'}" stroke-width="${(foc&&on)?2.2:1.6}" opacity="${on?(foc?0.95:0.6):0.05}"/>`;
+    if(foc&&foc===e.src){ const r=routeFor(e.src,e.via); if(r) s+=label(xr+b+4,(y1+y2)/2, "→"+e.dst+"  "+r); } });
+  // service -> dependency
+  DEDGES.forEach(e=>{ if(SY[e.svc]==null||TY[e.tk]==null) return; const on=!foc||foc===e.svc;
+    const col=e.kind==="datastore"?"#8fb0e6":e.kind==="messaging"?"#5cc7b0":"#b79fe0";
+    s+=curve(SVC_X+SVC_W, SY[e.svc]+22, DEP_X, TY[e.tk]+22, (foc&&on)?col:"#c7ccd6", (foc&&on)?2:1.3, on?(foc?0.9:0.45):0.05);
+    if(foc&&foc===e.svc){ let r=e.kind==="messaging"?((e.op||"produce")+" "+(e.topic||"")):e.kind==="datastore"?null:routeFor(e.svc,e.host);
+      if(r){ const mx=(SVC_X+SVC_W+DEP_X)/2; s+=label(mx, (SY[e.svc]+22+TY[e.tk]+22)/2, r); } } });
+  svg.innerHTML=s;
+}
+function curve(x1,y1,x2,y2,col,w,op){ const c=(x2-x1)/2;
+  return `<path d="M${x1},${y1} C${x1+c},${y1} ${x2-c},${y2} ${x2},${y2}" fill="none" stroke="${col}" stroke-width="${w}" opacity="${op}"/>`; }
+function label(x,y,txt){ txt=String(txt); const t=txt.length>44?txt.slice(0,42)+"…":txt; const w=t.length*6+8;
+  return `<rect x="${x-2}" y="${y-9}" width="${w}" height="16" rx="4" fill="#ffffff" opacity="0.92"/><text class="elabel" x="${x+2}" y="${y+3}">${esc(t)}</text>`; }
+
+function select(svc){ SEL=svc; const panel=document.getElementById("panel");
+  document.querySelectorAll(".node.svc").forEach(n=>n.classList.toggle("dim", !!svc && n.dataset.svc!==svc && !isPeer(svc,n.dataset.svc)));
+  document.querySelectorAll(".node.tgt").forEach(n=>{ const used=!svc||DEDGES.some(e=>e.svc===svc&&e.tk===n.dataset.tk); n.classList.toggle("dim", !!svc&&!used); });
+  document.querySelectorAll(".node.inet").forEach(n=>n.classList.toggle("dim", !!svc && !INEDGES.includes(svc)));
+  draw();
+  if(!svc){ panel.style.display="none"; return; }
+  const eps=(DATA.endpoints||[]).filter(e=>e.service===svc).sort((a,b)=>(+b.p95_ms||0)-(+a.p95_ms||0));
+  let html=`<span class="x" onclick="select(null)">✕</span><h3>${esc(svc)}</h3><div class="sub">all endpoints (${eps.length}) · slowest first</div>`;
+  if(!eps.length) html+=`<div class="row">No endpoint data.</div>`;
+  eps.forEach(e=>{ html+=`<div class="row"><div class="ep">${esc(String(e.endpoint||"").replace(/^WebTransaction\/(Function|Uri|Custom)\//,""))}</div><div class="epm">p95 ${Math.round(+e.p95_ms||0)}ms · ${fmt(e.req)} req · err ${(+e.error_pct||0).toFixed(2)}%</div></div>`; });
+  const calls=(DATA.call_urls||[]).filter(c=>c.service===svc).sort((a,b)=>(+b.calls||0)-(+a.calls||0)).slice(0,20);
+  html+=`<div class="sub" style="margin-top:14px">downstream calls — URL on the other service</div>`;
+  if(!calls.length) html+=`<div class="row">No outbound URL data.</div>`;
+  calls.forEach(c=>{ html+=`<div class="row"><div class="ep">${esc(short(c.host))}<span style="color:#8a8a8a"> ${esc(path(c.url))}</span></div><div class="epm">${fmt(c.calls)} calls</div></div>`; });
+  panel.innerHTML=html; panel.style.display="block";
+}
+function isPeer(svc,o){ if(!o||!DATA) return false; return (DATA.service_map||[]).some(e=>e.target_kind==="service"&&((e.source===svc&&e.target===o)||(e.source===o&&e.target===svc))); }
+function short(h){ h=String(h||""); return h.length>40?h.slice(0,38)+"…":h; }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+</script>
+</body>
+</html>

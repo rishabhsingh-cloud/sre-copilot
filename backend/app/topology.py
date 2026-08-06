@@ -6,21 +6,29 @@ and is refreshed on a schedule by sync.sync_topology — never per request.
 from __future__ import annotations
 
 import json
-from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 _DATA = Path(__file__).parent / "data" / "topology.json"
+_CACHE: dict[str, Any] = {"mtime": None, "data": None}
 
 
-@lru_cache(maxsize=1)
 def load() -> dict[str, Any]:
-    with _DATA.open() as fh:
-        return json.load(fh)
+    """Load topology.json, auto-reloading when the file's mtime changes — so a scheduled
+    refresh (sync/sync_topology) is picked up without a restart."""
+    try:
+        m = _DATA.stat().st_mtime
+    except OSError:
+        m = None
+    if _CACHE["data"] is None or m != _CACHE["mtime"]:
+        with _DATA.open() as fh:
+            _CACHE["data"] = json.load(fh)
+        _CACHE["mtime"] = m
+    return _CACHE["data"]
 
 
 def reload() -> dict[str, Any]:
-    load.cache_clear()
+    _CACHE["mtime"] = None
     return load()
 
 
