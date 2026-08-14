@@ -11,4 +11,8 @@ httpx>=0.27
 # MCP + agent runtime
 mcp>=1.28
 awslabs.cloudwatch-mcp-server>=0.1.5
+# FinOps MCP servers (read-only): pricing = public price list + estimates;
+# billing = Cost Explorer / Compute Optimizer / Budgets / anomalies / SP recs.
+awslabs.aws-pricing-mcp-server>=0.1.0
+awslabs.billing-cost-management-mcp-server>=0.1.0
 claude-agent-sdk>=0.2.126

@@ -40,6 +40,8 @@ MODEL = os.getenv("ANTHROPIC_MODEL", "claude-opus-4-8")
 EFFORT = os.getenv("SRE_EFFORT", "high")
 _BACKEND = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _CW_CMD = os.path.join(_BACKEND, ".venv", "bin", "awslabs.cloudwatch-mcp-server")
+_PRICING_CMD = os.path.join(_BACKEND, ".venv", "bin", "awslabs.aws-pricing-mcp-server")
+_BILLING_CMD = os.path.join(_BACKEND, ".venv", "bin", "awslabs.billing-cost-management-mcp-server")
 
 
 def _make_tool(spec: dict):
@@ -90,6 +92,16 @@ if os.getenv("ENABLE_AWS_KNOWLEDGE_MCP", "1") != "0":
         "env": {"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
                 "HOME": os.environ.get("HOME", "")},
     }
+# FinOps: AWS pricing (public price list + cost estimates) and billing/cost-management
+# (Cost Explorer, Compute Optimizer, Budgets, anomalies, Savings-Plan recs). Both are
+# pip-installed console scripts in the venv, stdio, read-only, same AWS creds/env as
+# CloudWatch. Each only activates once its package is installed (os.path.exists guard),
+# so this is inert until `pip install awslabs.aws-pricing-mcp-server
+# awslabs.billing-cost-management-mcp-server` runs on the box.
+if os.getenv("ENABLE_PRICING_MCP", "1") != "0" and os.path.exists(_PRICING_CMD):
+    _MCP_SERVERS["pricing"] = {"command": _PRICING_CMD, "args": [], "env": _cw_env}
+if os.getenv("ENABLE_BILLING_MCP", "1") != "0" and os.path.exists(_BILLING_CMD):
+    _MCP_SERVERS["billing"] = {"command": _BILLING_CMD, "args": [], "env": _cw_env}
 
 # The SDK namespaces tools as mcp__<server>__<tool>; tell the model where things live.
 SDK_SYSTEM = agent.SYSTEM + """
@@ -98,9 +110,12 @@ TOOL NAMESPACES (Agent SDK): your tools are prefixed by their server.
 - SRE tools -> mcp__sre__<name>: get_topology, list_firing_alarms, get_service_health, find_resource, get_metric, newrelic_nrql, present_diagnosis.
 - CloudWatch tools -> mcp__cloudwatch__<name>: get_active_alarms, get_alarm_history, get_metric_data, analyze_metric, describe_log_groups, analyze_log_group, execute_log_insights_query, and related. Use these where the guidance above says "cw_...".
 - AWS Knowledge tools -> mcp__aws_knowledge__<name>: search and read OFFICIAL AWS documentation / best-practices / API references (read-only, public). Use to confirm what a service error or metric means, check service limits/quotas, or ground a remediation in AWS guidance — cite the doc when you rely on it. This is reference knowledge, NOT the customer's live infra; never treat doc examples as facts about this fleet.
+- Pricing tools -> mcp__pricing__<name>: AWS list-price lookups and cost estimates (public pricing data). Use for "what does X cost" and to model the cost of a proposed change (a different instance type, region, or size).
+- Billing / cost tools -> mcp__billing__<name>: THIS account's real spend and cost optimization — Cost Explorer (get_cost_and_usage, get_cost_forecast, get_anomalies, get_dimension_values), Savings-Plan/RI recommendations, Compute Optimizer rightsizing/idle recs (get_ec2_instance_recommendations, get_idle_recommendations, get_ebs_volume_recommendations), and Budgets. Read-only. NOTE: this is a MEMBER account (Org payer = 590183780661), so account-level cost/usage/rightsizing work here, but ORG-WIDE Savings-Plan *purchase* recommendations may return empty and require the payer account — say so rather than implying there's nothing to optimize.
 You have NO shell/file tools — reason only from these read-only tools."""
 
-_ALLOWED = ["mcp__sre__*", "mcp__cloudwatch__*", "mcp__aws_knowledge__*"]
+_ALLOWED = ["mcp__sre__*", "mcp__cloudwatch__*", "mcp__aws_knowledge__*",
+            "mcp__pricing__*", "mcp__billing__*"]
 
 
 async def run(question: str, resume: str | None = None) -> tuple[dict, str | None]:
