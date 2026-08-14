@@ -12,12 +12,12 @@ is logged in as, so the Agent SDK inherits the subscription login → Opus 4.8).
 > |---|---|---|
 > | Backend (uvicorn) | :8000 | **:8100** |
 > | Frontend (Next.js) | — | **:3100** |
-> | nginx | `agents.mastersindia.co` :80 | **new block on :8080** |
+> | nginx | `agents.mastersindia.co` :80 | **new block on :9037** |
 > | Phoenix | :6006 | — |
 
 Serving: **nginx single-origin** on a dedicated port → `next start` (:3100), which
 proxies the API to uvicorn (:8100) via Next rewrites. Reached at
-`http://<box-ip>:8080`. Access: VPN/security-group only.
+`http://<box-ip>:9037`. Access: VPN/security-group only.
 
 Paths below assume the repo lives at `/home/rishabh/sre-copilot`. Footprint ≈ 1.1 GB
 installed + build caches; box had ~4.4 GB free — fits, but the deploy script purges
@@ -151,14 +151,20 @@ curl -s localhost:8100/ ; curl -s -o /dev/null -w '%{http_code}\n' localhost:310
 ## 4. nginx (single origin, private — dedicated port, coexists with agents.mastersindia.co)
 
 This box's nginx already serves `agents.mastersindia.co` and `default` on :80. We add a
-**brand-new server block on port :8080** and touch nothing else. Put it in its own file
+**brand-new server block on port :9037** and touch nothing else. Put it in its own file
 so it's easy to reason about and remove:
 
 `/etc/nginx/sites-available/sre-copilot` (then symlink into `sites-enabled/`):
 ```nginx
 server {
-    listen 8080;                    # dedicated port — NOT :80, leaves agents.mastersindia.co alone
+    listen 9037;                    # dedicated port — NOT :80, leaves agents.mastersindia.co alone
     server_name _;
+
+    # Auth gate — the ONLY thing standing between a VPC/VPN user and the agent.
+    # Keep this ON. Create the password file with: sudo htpasswd -c /etc/nginx/.htpasswd sre
+    # (drop -c to add more users). auth applies to all locations below.
+    auth_basic "SRE Copilot";
+    auth_basic_user_file /etc/nginx/.htpasswd;
 
     access_log /var/log/nginx/sre-copilot.access.log;
     error_log  /var/log/nginx/sre-copilot.error.log;
@@ -184,18 +190,40 @@ server {
         proxy_set_header Connection "upgrade";
         proxy_read_timeout 180s;
     }
-
-    # OPTIONAL private-box auth:
-    # auth_basic "SRE Copilot"; auth_basic_user_file /etc/nginx/.htpasswd;
 }
 ```
 ```bash
+sudo apt-get install -y apache2-utils                       # provides htpasswd
+sudo htpasswd -c /etc/nginx/.htpasswd sre                   # set the shared team password (prompts)
 sudo ln -s /etc/nginx/sites-available/sre-copilot /etc/nginx/sites-enabled/sre-copilot
-sudo nginx -t && sudo systemctl reload nginx    # reload (not restart) — won't drop agents.mastersindia.co
+sudo nginx -t && sudo systemctl reload nginx                # reload (not restart) — won't drop agents.mastersindia.co
 ```
-Then **open port 8080** to your VPN/office CIDR in the EC2 security group (8080 is the only
-new inbound; 80 already serves the other app). Reach the UI at `http://<box-ip>:8080`.
-Add TLS later if you want https.
+
+### Access model (how the team reaches it)
+
+Two layers, both required:
+
+1. **Network** — one inbound SG rule on `Gst-AI-Agent-SG` (`sg-07d1e1a17c88664f2`, ap-south-1):
+   **`TCP 9037 ← 10.200.8.0/22`** (the VPC CIDR). Nothing public. This is an infra change and
+   needs someone with AWS write access — the box's own IAM is read-only by design.
+   ```bash
+   aws ec2 authorize-security-group-ingress --group-id sg-07d1e1a17c88664f2 --region ap-south-1 \
+     --ip-permissions 'IpProtocol=tcp,FromPort=9037,ToPort=9037,IpRanges=[{CidrIp=10.200.8.0/22,Description="SRE dashboard - VPC/VPN internal"}]'
+   ```
+   Why the VPC CIDR and not the VPN client pool: the corporate VPN hands clients off *inside*
+   the VPC, so by the time traffic reaches the box it presents as a `10.200.8.x` address
+   (verified from the nginx access log — a VPN client showed up as `10.200.8.132`), not its
+   `ppp0` pool address (`10.10.x`, which isn't in any route table). Allowing the VPC CIDR
+   covers VPN users + internal hosts, all internal, all behind the password gate above.
+2. **Auth** — the nginx `auth_basic` gate (the `sre` login). Live regardless of who reaches `:9037`.
+
+**Reach the UI** at `http://10.200.10.109:9037`, log in as `sre`. Verify from a VPN-connected
+laptop (not through the bastion/tunnel): `curl -s -o /dev/null -w '%{http_code}\n' http://10.200.10.109:9037/`
+→ `401` = port open + gate live; `200` with `-u sre` = end-to-end good; a timeout = SG rule not applied yet.
+
+All teammates share the one box Claude subscription login — shared rate limits, no per-user
+attribution. Fine for a small SRE team. Add TLS (self-signed on `:9037`, or a real cert if you
+front it with internal DNS) if you want the password encrypted in transit rather than base64.
 
 ---
 
