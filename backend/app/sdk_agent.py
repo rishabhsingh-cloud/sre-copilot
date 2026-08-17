@@ -42,6 +42,7 @@ _BACKEND = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _CW_CMD = os.path.join(_BACKEND, ".venv", "bin", "awslabs.cloudwatch-mcp-server")
 _PRICING_CMD = os.path.join(_BACKEND, ".venv", "bin", "awslabs.aws-pricing-mcp-server")
 _BILLING_CMD = os.path.join(_BACKEND, ".venv", "bin", "awslabs.billing-cost-management-mcp-server")
+_NETWORK_CMD = os.path.join(_BACKEND, ".venv", "bin", "awslabs.aws-network-mcp-server")
 
 
 def _make_tool(spec: dict):
@@ -102,6 +103,13 @@ if os.getenv("ENABLE_PRICING_MCP", "1") != "0" and os.path.exists(_PRICING_CMD):
     _MCP_SERVERS["pricing"] = {"command": _PRICING_CMD, "args": [], "env": _cw_env}
 if os.getenv("ENABLE_BILLING_MCP", "1") != "0" and os.path.exists(_BILLING_CMD):
     _MCP_SERVERS["billing"] = {"command": _BILLING_CMD, "args": [], "env": _cw_env}
+# Network topology / path tracing (read-only, stdio venv console script). Covers VPC,
+# TGW, SG/NACL/route analysis, ENI/IP discovery, VPN. Cloud WAN + Network Firewall
+# tools exist but those services aren't used in this account (their IAM actions are
+# also denied to mcp_aws_readonly). Flow-log tools query CloudWatch Logs ONLY — this
+# account's flow logs deliver to S3, so those tools return empty (see SDK_SYSTEM note).
+if os.getenv("ENABLE_NETWORK_MCP", "1") != "0" and os.path.exists(_NETWORK_CMD):
+    _MCP_SERVERS["network"] = {"command": _NETWORK_CMD, "args": [], "env": _cw_env}
 
 # The SDK namespaces tools as mcp__<server>__<tool>; tell the model where things live.
 SDK_SYSTEM = agent.SYSTEM + """
@@ -112,10 +120,11 @@ TOOL NAMESPACES (Agent SDK): your tools are prefixed by their server.
 - AWS Knowledge tools -> mcp__aws_knowledge__<name>: search and read OFFICIAL AWS documentation / best-practices / API references (read-only, public). Use to confirm what a service error or metric means, check service limits/quotas, or ground a remediation in AWS guidance — cite the doc when you rely on it. This is reference knowledge, NOT the customer's live infra; never treat doc examples as facts about this fleet.
 - Pricing tools -> mcp__pricing__<name>: AWS list-price lookups and cost estimates (public pricing data). Use for "what does X cost" and to model the cost of a proposed change (a different instance type, region, or size).
 - Billing / cost tools -> mcp__billing__<name>: THIS account's real spend and cost optimization — Cost Explorer (get_cost_and_usage, get_cost_forecast, get_anomalies, get_dimension_values), Savings-Plan/RI recommendations, Compute Optimizer rightsizing/idle recs (get_ec2_instance_recommendations, get_idle_recommendations, get_ebs_volume_recommendations), and Budgets. Read-only. NOTE: this is a MEMBER account (Org payer = 590183780661), so account-level cost/usage/rightsizing work here, but ORG-WIDE Savings-Plan *purchase* recommendations may return empty and require the payer account — say so rather than implying there's nothing to optimize.
+- Network tools -> mcp__network__<name>: LIVE network topology and connectivity tracing for THIS account (read-only). Start with get_path_trace_methodology for any "can A reach B / why is traffic blocked" question, then: find_ip_address, get_eni_details, list_vpcs, get_vpc_network (routes/SGs/NACLs/IGW/NAT/endpoints), list_transit_gateways, get_tgw, get_tgw_routes, get_all_tgw_routes, list_tgw_peerings, detect_tgw_inspection, list_vpn_connections. CAVEATS: (1) flow-log tools (get_vpc_flow_logs, get_tgw_flow_logs) query CloudWatch Logs only, but this account delivers flow logs to S3 — an empty result there means "not queryable via this tool", NEVER "no traffic"; use route/SG/NACL analysis instead. (2) Cloud WAN (cwan_*/list_core_networks) and Network Firewall (firewall) tools will fail or return nothing — those services are not used in this account; don't retry them.
 You have NO shell/file tools — reason only from these read-only tools."""
 
 _ALLOWED = ["mcp__sre__*", "mcp__cloudwatch__*", "mcp__aws_knowledge__*",
-            "mcp__pricing__*", "mcp__billing__*"]
+            "mcp__pricing__*", "mcp__billing__*", "mcp__network__*"]
 
 
 async def run(question: str, resume: str | None = None) -> tuple[dict, str | None]:

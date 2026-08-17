@@ -15,4 +15,6 @@ awslabs.cloudwatch-mcp-server>=0.1.5
 # billing = Cost Explorer / Compute Optimizer / Budgets / anomalies / SP recs.
 awslabs.aws-pricing-mcp-server>=0.1.0
 awslabs.billing-cost-management-mcp-server>=0.0.33
+# Network topology / path tracing (read-only): VPC, TGW, SG/NACL/routes, VPN.
+awslabs.aws-network-mcp-server>=0.0.15
 claude-agent-sdk>=0.2.126

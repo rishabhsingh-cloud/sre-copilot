@@ -11,6 +11,9 @@ const API_PATHS = [
 
 const nextConfig = {
   reactStrictMode: true,
+  // Agent runs regularly exceed the dev proxy's 30s default, which surfaces in the
+  // UI as a bogus "check your ANTHROPIC_API_KEY" error. Prod (nginx) is unaffected.
+  experimental: { proxyTimeout: 600_000 },
   async rewrites() {
     return [
       ...API_PATHS.map((p) => ({ source: p, destination: `${BACKEND}${p}` })),
