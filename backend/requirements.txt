@@ -17,4 +17,7 @@ awslabs.aws-pricing-mcp-server>=0.1.0
 awslabs.billing-cost-management-mcp-server>=0.0.33
 # Network topology / path tracing (read-only): VPC, TGW, SG/NACL/routes, VPN.
 awslabs.aws-network-mcp-server>=0.0.15
+# Official Grafana MCP (Go binary shipped in the wheel): dashboards, Prometheus/Loki
+# datasource queries, alert rules. Run read-only via --disable-write.
+mcp-grafana>=1.1.0
 claude-agent-sdk>=0.2.126

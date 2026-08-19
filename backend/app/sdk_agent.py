@@ -43,6 +43,7 @@ _CW_CMD = os.path.join(_BACKEND, ".venv", "bin", "awslabs.cloudwatch-mcp-server"
 _PRICING_CMD = os.path.join(_BACKEND, ".venv", "bin", "awslabs.aws-pricing-mcp-server")
 _BILLING_CMD = os.path.join(_BACKEND, ".venv", "bin", "awslabs.billing-cost-management-mcp-server")
 _NETWORK_CMD = os.path.join(_BACKEND, ".venv", "bin", "awslabs.aws-network-mcp-server")
+_GRAFANA_CMD = os.path.join(_BACKEND, ".venv", "bin", "mcp-grafana")
 
 
 def _make_tool(spec: dict):
@@ -110,6 +111,23 @@ if os.getenv("ENABLE_BILLING_MCP", "1") != "0" and os.path.exists(_BILLING_CMD):
 # account's flow logs deliver to S3, so those tools return empty (see SDK_SYSTEM note).
 if os.getenv("ENABLE_NETWORK_MCP", "1") != "0" and os.path.exists(_NETWORK_CMD):
     _MCP_SERVERS["network"] = {"command": _NETWORK_CMD, "args": [], "env": _cw_env}
+# Grafana (official mcp-grafana, Go binary shipped inside the pip wheel). Read-only:
+# --disable-write kills create/update/delete, and -enabled-tools pins the categories to
+# core observability (no OnCall/Incident/Sift — Grafana Cloud only — and no
+# rendering/snapshot/provisioning). Needs GRAFANA_URL + GRAFANA_SERVICE_ACCOUNT_TOKEN
+# (viewer-role service account) in .env; stays inert until both are set.
+if (os.getenv("ENABLE_GRAFANA_MCP", "1") != "0" and os.path.exists(_GRAFANA_CMD)
+        and os.getenv("GRAFANA_URL") and os.getenv("GRAFANA_SERVICE_ACCOUNT_TOKEN")):
+    _MCP_SERVERS["grafana"] = {
+        "command": _GRAFANA_CMD,
+        "args": ["-t", "stdio", "--disable-write", "-enabled-tools",
+                 "search,datasource,prometheus,loki,alerting,dashboard,folder,navigation,annotations"],
+        "env": {
+            "GRAFANA_URL": os.environ["GRAFANA_URL"],
+            "GRAFANA_SERVICE_ACCOUNT_TOKEN": os.environ["GRAFANA_SERVICE_ACCOUNT_TOKEN"],
+            "HOME": os.environ.get("HOME", ""),
+        },
+    }
 
 # The SDK namespaces tools as mcp__<server>__<tool>; tell the model where things live.
 SDK_SYSTEM = agent.SYSTEM + """
@@ -121,10 +139,11 @@ TOOL NAMESPACES (Agent SDK): your tools are prefixed by their server.
 - Pricing tools -> mcp__pricing__<name>: AWS list-price lookups and cost estimates (public pricing data). Use for "what does X cost" and to model the cost of a proposed change (a different instance type, region, or size).
 - Billing / cost tools -> mcp__billing__<name>: THIS account's real spend and cost optimization — Cost Explorer (get_cost_and_usage, get_cost_forecast, get_anomalies, get_dimension_values), Savings-Plan/RI recommendations, Compute Optimizer rightsizing/idle recs (get_ec2_instance_recommendations, get_idle_recommendations, get_ebs_volume_recommendations), and Budgets. Read-only. NOTE: this is a MEMBER account (Org payer = 590183780661), so account-level cost/usage/rightsizing work here, but ORG-WIDE Savings-Plan *purchase* recommendations may return empty and require the payer account — say so rather than implying there's nothing to optimize.
 - Network tools -> mcp__network__<name>: LIVE network topology and connectivity tracing for THIS account (read-only). Start with get_path_trace_methodology for any "can A reach B / why is traffic blocked" question, then: find_ip_address, get_eni_details, list_vpcs, get_vpc_network (routes/SGs/NACLs/IGW/NAT/endpoints), list_transit_gateways, get_tgw, get_tgw_routes, get_all_tgw_routes, list_tgw_peerings, detect_tgw_inspection, list_vpn_connections. CAVEATS: (1) flow-log tools (get_vpc_flow_logs, get_tgw_flow_logs) query CloudWatch Logs only, but this account delivers flow logs to S3 — an empty result there means "not queryable via this tool", NEVER "no traffic"; use route/SG/NACL analysis instead. (2) Cloud WAN (cwan_*/list_core_networks) and Network Firewall (firewall) tools will fail or return nothing — those services are not used in this account; don't retry them.
+- Grafana tools -> mcp__grafana__<name>: the team's Grafana + Prometheus/Loki stack (read-only). search_dashboards / get_dashboard_by_uid for existing dashboards; list_datasources then query_prometheus / query_loki_logs to run PromQL/LogQL against the live datasources; list_alert_rules / get_alert_rule_by_uid for Grafana-managed alerts. Prometheus metrics here are app/host-level telemetry that may not exist in CloudWatch or New Relic — check dashboards first to learn which metrics matter. Empty query result = wrong metric/label names — list metric names or datasources, reformulate; never conclude "not monitored".
 You have NO shell/file tools — reason only from these read-only tools."""
 
 _ALLOWED = ["mcp__sre__*", "mcp__cloudwatch__*", "mcp__aws_knowledge__*",
-            "mcp__pricing__*", "mcp__billing__*", "mcp__network__*"]
+            "mcp__pricing__*", "mcp__billing__*", "mcp__network__*", "mcp__grafana__*"]
 
 
 async def run(question: str, resume: str | None = None) -> tuple[dict, str | None]:
