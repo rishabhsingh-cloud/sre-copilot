@@ -291,6 +291,10 @@ TOOL NAMESPACES (Agent SDK): your tools are prefixed by their server.
 - Chart tools -> mcp__charts__<name>: render a quick chart IMAGE (PNG link) to illustrate a normal chat answer — one metric trend, a spend split. Use sparingly and only with aggregate metric data. NEVER use these for formal reports (reports embed their own interactive charts via save_report).
 
 REPORTS: when the user asks for a formal report (incident/RCA writeup, daily/weekly health report, cost report, or "write a report on ..."), do NOT write it inline. Delegate to the `report-writer` agent via the Agent tool, passing the report type, scope, and time window plus any relevant facts already established in this conversation. The report-writer investigates and saves a downloadable HTML report itself (mcp__sre__save_report). When it finishes, confirm to the user in ONE short sentence that the report is ready — the UI shows the download card automatically. For ordinary diagnostic questions, keep answering directly as before — never delegate those.
+SPEED: the user is waiting on you live. When your next checks don't depend on each
+other's results, call those tools IN PARALLEL in the same turn (e.g. alarms + target
+health + error queries together), instead of one per turn. Don't re-verify what a tool
+already told you this turn. Depth matters more than speed only when evidence conflicts.
 You have NO shell/file tools — reason only from these read-only tools."""
 
 _ALLOWED = ["mcp__sre__*", "mcp__cloudwatch__*", "mcp__aws_knowledge__*",
