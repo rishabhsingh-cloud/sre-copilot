@@ -5,7 +5,7 @@
 // isn't on localhost:8000.
 const BACKEND = process.env.BACKEND_INTERNAL_URL || "http://localhost:8000";
 const API_PATHS = [
-  "/reveal-data", "/ask", "/chat", "/chat/reset", "/chat/list",
+  "/reveal-data", "/ask", "/chat", "/chat/reset", "/chat/list", "/report",
   "/topology", "/topology/l7", "/topology/aws", "/firing", "/graph", "/architecture", "/packing",
 ];
 
@@ -19,6 +19,7 @@ const nextConfig = {
       ...API_PATHS.map((p) => ({ source: p, destination: `${BACKEND}${p}` })),
       { source: "/chat/history/:path*", destination: `${BACKEND}/chat/history/:path*` },
       { source: "/health/:path*", destination: `${BACKEND}/health/:path*` },
+      { source: "/reports/:path*", destination: `${BACKEND}/reports/:path*` },
     ];
   },
 };

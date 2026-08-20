@@ -20,4 +20,6 @@ awslabs.aws-network-mcp-server>=0.0.15
 # Official Grafana MCP (Go binary shipped in the wheel): dashboards, Prometheus/Loki
 # datasource queries, alert rules. Run read-only via --disable-write.
 mcp-grafana>=1.1.0
+# Report rendering (markdown -> self-contained HTML; pure python, no C deps).
+markdown>=3.5
 claude-agent-sdk>=0.2.126

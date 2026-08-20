@@ -80,9 +80,17 @@ export async function ask(question: string): Promise<Diagnosis> {
   return r.json();
 }
 
+export type Report = {
+  report_id: string;
+  title: string;
+  report_type: "incident" | "health" | "cost" | "deep-dive";
+  url: string; // open inline; append ?download=1 for an attachment
+};
+
 export type ChatReply =
   | { kind: "text"; text: string }
-  | { kind: "diagnosis"; diagnosis: Diagnosis };
+  | { kind: "diagnosis"; diagnosis: Diagnosis }
+  | { kind: "report"; report: Report };
 
 export type ChatResponse = { session_id: string; reply: ChatReply };
 
@@ -93,6 +101,17 @@ export async function chat(question: string, sessionId: string | null): Promise<
     body: JSON.stringify({ question, session_id: sessionId }),
   });
   if (!r.ok) throw new Error("chat failed");
+  return r.json();
+}
+
+// /report command → deterministic report-writer run (same body shape as chat).
+export async function report(question: string, sessionId: string | null): Promise<ChatResponse> {
+  const r = await fetch(`${BASE}/report`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question, session_id: sessionId }),
+  });
+  if (!r.ok) throw new Error("report failed");
   return r.json();
 }
 
@@ -112,7 +131,8 @@ export type ChatSummary = {
 export type StoredMsg =
   | { role: "user"; text: string }
   | { role: "assistant"; kind: "text"; text: string }
-  | { role: "assistant"; kind: "diagnosis"; diagnosis: Diagnosis };
+  | { role: "assistant"; kind: "diagnosis"; diagnosis: Diagnosis }
+  | { role: "assistant"; kind: "report"; report: Report };
 
 export async function listChats(): Promise<ChatSummary[]> {
   const r = await fetch(`${BASE}/chat/list`);

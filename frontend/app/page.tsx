@@ -1,19 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { chat, resetChat, listChats, getHistory, type Diagnosis, type ChatSummary } from "../lib/api";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { chat, report as reportApi, resetChat, listChats, getHistory, type Diagnosis, type Report, type ChatSummary } from "../lib/api";
 
-// Minimal, dependency-free inline Markdown: **bold** and `code`. Newlines/bullets
-// are preserved by the bubble's white-space: pre-wrap. Enough to stop the model's
-// Markdown from showing up as literal ** and ` characters.
+// Minimal, dependency-free inline Markdown: **bold**, `code`, and ![alt](url) images
+// (so chart images from the charts MCP render in chat). Newlines/bullets are preserved
+// by the bubble's white-space: pre-wrap.
 function renderInline(text: string): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /\*\*([^*]+)\*\*|`([^`]+)`/g;
+  const re = /!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)|\*\*([^*]+)\*\*|`([^`]+)`/g;
   let last = 0, m: RegExpExecArray | null, k = 0;
   while ((m = re.exec(text)) !== null) {
     if (m.index > last) out.push(text.slice(last, m.index));
-    if (m[1] !== undefined) out.push(<strong key={k++}>{m[1]}</strong>);
-    else out.push(<code key={k++} style={{ background: "#ecece8", borderRadius: 4, padding: "1px 4px", fontSize: 13 }}>{m[2]}</code>);
+    if (m[2] !== undefined) out.push(
+      // eslint-disable-next-line @next/next/no-img-element
+      <img key={k++} src={m[2]} alt={m[1] || "chart"}
+        style={{ maxWidth: "100%", borderRadius: 8, border: "1px solid #ecece8", display: "block", margin: "8px 0" }} />);
+    else if (m[3] !== undefined) out.push(<strong key={k++}>{m[3]}</strong>);
+    else out.push(<code key={k++} style={{ background: "#ecece8", borderRadius: 4, padding: "1px 4px", fontSize: 13 }}>{m[4]}</code>);
     last = re.lastIndex;
   }
   if (last < text.length) out.push(text.slice(last));
@@ -58,7 +62,35 @@ function highlightTerm(diag: Diagnosis): string {
 type Msg =
   | { role: "user"; text: string }
   | { role: "assistant"; kind: "text"; text: string }
-  | { role: "assistant"; kind: "diagnosis"; diagnosis: Diagnosis };
+  | { role: "assistant"; kind: "diagnosis"; diagnosis: Diagnosis }
+  | { role: "assistant"; kind: "report"; report: Report };
+
+const REPORT_TYPE_LABELS: Record<Report["report_type"], string> = {
+  incident: "Incident / RCA", health: "Fleet Health", cost: "Cost / FinOps", "deep-dive": "Deep Dive",
+};
+
+function ReportCard({ report }: { report: Report }) {
+  const label = REPORT_TYPE_LABELS[report.report_type] || "Report";
+  const btn: CSSProperties = {
+    fontSize: 13, fontWeight: 600, padding: "7px 14px", borderRadius: 8,
+    textDecoration: "none", display: "inline-block",
+  };
+  return (
+    <div>
+      <span style={{ background: "#eef1fb", color: "#2b3a8c", fontSize: 12, fontWeight: 600, padding: "3px 10px", borderRadius: 999 }}>{label}</span>
+      <p style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.5, margin: "10px 0 4px" }}>{report.title}</p>
+      <p style={{ fontSize: 13, color: "#666", margin: "0 0 12px" }}>
+        Interactive report ready — charts support hover and zoom. Use your browser's Print for a PDF copy.
+      </p>
+      <div style={{ display: "flex", gap: 8 }}>
+        <a href={report.url} target="_blank" rel="noreferrer"
+          style={{ ...btn, background: "#2b3a8c", color: "#fff", border: "1px solid #2b3a8c" }}>Open report</a>
+        <a href={`${report.url}?download=1`}
+          style={{ ...btn, background: "#fff", color: "#2b3a8c", border: "1px solid #c9cfe8" }}>Download</a>
+      </div>
+    </div>
+  );
+}
 
 function DiagnosisCard({ diag }: { diag: Diagnosis }) {
   const sev = SEVERITY[diag.severity] || SEVERITY.watch;
@@ -185,15 +217,20 @@ export default function Page() {
   async function send(question: string) {
     const qq = question.trim();
     if (!qq || loading) return;
+    // "/report <request>" routes to the deterministic report-writer endpoint.
+    const isReport = /^\/report\b/i.test(qq);
+    const body = isReport ? qq.replace(/^\/report\s*/i, "").trim() : qq;
+    if (isReport && !body) { setErr("Usage: /report <what to report on>, e.g. /report weekly fleet health"); return; }
     setQ("");
     setErr("");
     setMessages((m) => [...m, { role: "user", text: qq }]);
     setLoading(true);
     try {
-      const { session_id, reply } = await chat(qq, sessionId);
+      const { session_id, reply } = await (isReport ? reportApi(body, sessionId) : chat(qq, sessionId));
       setSessionId(session_id);
-      setMessages((m) => [...m, reply.kind === "diagnosis"
-        ? { role: "assistant", kind: "diagnosis", diagnosis: reply.diagnosis }
+      setMessages((m) => [...m,
+        reply.kind === "diagnosis" ? { role: "assistant", kind: "diagnosis", diagnosis: reply.diagnosis }
+        : reply.kind === "report" ? { role: "assistant", kind: "report", report: reply.report }
         : { role: "assistant", kind: "text", text: reply.text }]);
       if (reply.kind === "diagnosis") highlightOnMap(highlightTerm(reply.diagnosis));
       refreshChats();   // reflect the new/updated conversation in the history sidebar
@@ -298,6 +335,8 @@ export default function Page() {
                   <div style={{ background: "#f7f7f4", border: "1px solid #ecece8", borderRadius: "12px 12px 12px 2px", padding: "12px 14px" }}>
                     {m.kind === "diagnosis"
                       ? <DiagnosisCard diag={m.diagnosis} />
+                      : m.kind === "report"
+                      ? <ReportCard report={m.report} />
                       : <div style={{ fontSize: 14, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{renderInline(m.text)}</div>}
                   </div>
                 </div>
@@ -324,7 +363,7 @@ export default function Page() {
           <div style={{ display: "flex", gap: 8, padding: 16, borderTop: "1px solid #f0f0ec" }}>
             <input value={q} onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(q); } }}
-              placeholder="Ask… e.g. is anything down?"
+              placeholder="Ask… e.g. is anything down? — or /report weekly fleet health"
               style={{ flex: 1, padding: "9px 11px", borderRadius: 8, border: "1px solid #d9d9d6", fontSize: 14 }} />
             <button onClick={() => send(q)} disabled={loading || !q.trim()}
               style={{ padding: "0 14px", borderRadius: 8, border: "1px solid #c9c9c6", background: "#f2f2ef", cursor: loading ? "default" : "pointer" }}>

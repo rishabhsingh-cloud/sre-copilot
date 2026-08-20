@@ -1,7 +1,9 @@
 """FastAPI surface for the SRE copilot."""
 from __future__ import annotations
 
+import json
 import os
+import re
 
 from dotenv import load_dotenv
 
@@ -11,7 +13,7 @@ from fastapi import FastAPI, HTTPException, Response  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
-from . import aws_signals, graph, sdk_agent, sessions, topology  # noqa: E402
+from . import aws_signals, graph, report_html, sdk_agent, sessions, topology  # noqa: E402
 
 app = FastAPI(title="SRE Copilot", version="0.1.0")
 app.add_middleware(
@@ -135,9 +137,55 @@ async def chat(body: Chat):
         sessions.set_sdk_session(sid, sdk_sid)
     if reply.get("kind") == "diagnosis":
         sessions.record_message(sid, "assistant", "diagnosis", reply["diagnosis"])
+    elif reply.get("kind") == "report":
+        sessions.record_message(sid, "assistant", "report", reply["report"])
     else:
         sessions.record_message(sid, "assistant", "text", reply.get("text", ""))
     return {"session_id": sid, "reply": reply}
+
+
+@app.post("/report")
+async def report(body: Chat):
+    """/report command: run the report-writer agent directly (deterministic path).
+
+    Reuses the Chat body; `session_id` (optional) threads recent conversation context
+    into the report scope and records the result in that session's history."""
+    q = body.question.strip()
+    if not q:
+        raise HTTPException(400, "empty report request")
+    sid = body.session_id or sessions.new_id()
+    sessions.ensure_session(sid, title=f"/report {q}")
+    sessions.record_message(sid, "user", "text", f"/report {q}")
+    context = ""
+    if body.session_id:
+        recent = sessions.get_transcript(sid)[-10:]
+        lines = []
+        for m in recent:
+            if m.get("text"):
+                lines.append(f'{m["role"]}: {m["text"][:400]}')
+            elif m.get("kind") == "diagnosis":
+                lines.append(f'assistant (diagnosis): {json.dumps(m["diagnosis"])[:400]}')
+        context = "\n".join(lines)
+    reply, _ = await sdk_agent.run_report(q, context)
+    if reply.get("kind") == "report":
+        sessions.record_message(sid, "assistant", "report", reply["report"])
+    else:
+        sessions.record_message(sid, "assistant", "text", reply.get("text", ""))
+    return {"session_id": sid, "reply": reply}
+
+
+@app.get("/reports/{report_id}")
+def get_report(report_id: str, download: int = 0):
+    """Serve a generated report. Hex-uuid ids only — anything else 404s (no traversal)."""
+    if not re.fullmatch(r"[0-9a-f]{32}", report_id):
+        raise HTTPException(404, "no such report")
+    path = report_html.reports_dir() / f"{report_id}.html"
+    if not path.is_file():
+        raise HTTPException(404, "no such report")
+    headers = {}
+    if download:
+        headers["Content-Disposition"] = f'attachment; filename="sre-report-{report_id[:8]}.html"'
+    return Response(path.read_text(encoding="utf-8"), media_type="text/html", headers=headers)
 
 
 @app.post("/chat/reset")

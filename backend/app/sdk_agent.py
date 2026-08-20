@@ -15,8 +15,11 @@ Tool logic and the system prompt are reused from `agent.py` so there is one sour
 """
 from __future__ import annotations
 
+import contextvars
+import hashlib
 import json
 import os
+import uuid
 
 # The bundled CLI must authenticate via the on-disk subscription login (Opus), NOT a
 # raw API key/token (which the API caps to Haiku). Strip them before any query runs.
@@ -27,6 +30,7 @@ from claude_agent_sdk import (  # noqa: E402
     AssistantMessage,
     ClaudeAgentOptions,
     ResultMessage,
+    AgentDefinition,
     TextBlock,
     ToolUseBlock,
     create_sdk_mcp_server,
@@ -35,6 +39,7 @@ from claude_agent_sdk import (  # noqa: E402
 )
 
 from . import agent  # reuse TOOLS (schemas), SYSTEM, _run_tool  # noqa: E402
+from . import report_html  # noqa: E402
 
 MODEL = os.getenv("ANTHROPIC_MODEL", "claude-opus-4-8")
 EFFORT = os.getenv("SRE_EFFORT", "high")
@@ -61,8 +66,94 @@ def _make_tool(spec: dict):
     return tool(name, desc, schema)(handler)
 
 
+# Side-channel for save_report: the tool handler runs in OUR process, so it can hand
+# the saved report's metadata straight back to run()/run_report() regardless of whether
+# the main agent or the report-writer subagent invoked it. asyncio tasks spawned inside
+# query() inherit the caller's context, so a ContextVar is concurrency-safe per request.
+_RUN_REPORTS: contextvars.ContextVar[list | None] = contextvars.ContextVar(
+    "current_run_reports", default=None)
+
+# input-hash -> saved entry, so the stream-side fallback never re-renders a report the
+# handler already wrote (it can't rely on the ContextVar having been visible there).
+_SAVED_BY_HASH: dict[str, dict] = {}
+
+
+def _input_hash(args: dict) -> str:
+    return hashlib.sha256(json.dumps(args, sort_keys=True, default=str).encode()).hexdigest()
+
+_SAVE_REPORT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "title": {"type": "string", "description": "Report title (specific, dated)"},
+        "report_type": {"type": "string", "enum": list(report_html.REPORT_TYPES)},
+        "markdown_body": {
+            "type": "string",
+            "description": "Full report body in GitHub-flavored markdown (headings, "
+                           "tables, lists). Place charts inline with {{chart:N}} on "
+                           "its own line, where N indexes the charts array."},
+        "charts": {
+            "type": "array",
+            "description": "Interactive charts built from REAL series data you gathered "
+                           "with the metric/log tools. <=500 points per series.",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string"},
+                    "type": {"type": "string", "enum": ["line", "area", "bar", "pie", "scatter"]},
+                    "x": {"type": "array", "description": "Category/timestamp labels "
+                          "(omit for pie)", "items": {"type": "string"}},
+                    "series": {"type": "array", "items": {"type": "object", "properties": {
+                        "name": {"type": "string"},
+                        "data": {"type": "array", "description": "Numbers (line/area/bar/"
+                                 "scatter, aligned with x) or {name,value} objects (pie)"},
+                    }, "required": ["data"]}},
+                    "unit": {"type": "string"},
+                    "thresholds": {"type": "array", "items": {"type": "object", "properties": {
+                        "value": {"type": "number"}, "label": {"type": "string"}},
+                        "required": ["value"]}},
+                },
+                "required": ["title", "type", "series"],
+            },
+        },
+    },
+    "required": ["title", "report_type", "markdown_body"],
+}
+
+
+async def _save_report_handler(args):
+    args = args or {}
+    report_id = uuid.uuid4().hex
+    html_doc = report_html.render_report(
+        title=str(args.get("title", "SRE Report")),
+        report_type=str(args.get("report_type", "deep-dive")),
+        markdown_body=str(args.get("markdown_body", "")),
+        charts=args.get("charts") or [],
+        meta={"account": "937341224138", "region": os.getenv("AWS_REGION", "ap-south-1")},
+    )
+    path = report_html.reports_dir() / f"{report_id}.html"
+    path.write_text(html_doc, encoding="utf-8")
+    entry = {"report_id": report_id, "title": args.get("title", "SRE Report"),
+             "report_type": args.get("report_type", "deep-dive"),
+             "url": f"/reports/{report_id}"}
+    captured = _RUN_REPORTS.get()
+    if captured is not None:
+        captured.append(entry)
+    if len(_SAVED_BY_HASH) > 200:      # low-volume service; just avoid unbounded growth
+        _SAVED_BY_HASH.clear()
+    _SAVED_BY_HASH[_input_hash(args)] = entry
+    return {"content": [{"type": "text", "text": json.dumps(entry)}]}
+
+
+_SAVE_REPORT_TOOL = tool(
+    "save_report",
+    "Persist a finished report as a downloadable HTML file with interactive charts. "
+    "Call EXACTLY ONCE, at the very end, with the complete markdown body and charts.",
+    _SAVE_REPORT_SCHEMA,
+)(_save_report_handler)
+
 _SRE_SERVER = create_sdk_mcp_server(
-    name="sre", version="1.0.0", tools=[_make_tool(s) for s in agent.TOOLS])
+    name="sre", version="1.0.0",
+    tools=[_make_tool(s) for s in agent.TOOLS] + [_SAVE_REPORT_TOOL])
 
 # CloudWatch MCP as a stdio subprocess managed by the SDK (replaces the custom bridge
 # for the SDK path). The MCP stdio launcher does NOT inherit the parent's full env, so
@@ -129,6 +220,63 @@ if (os.getenv("ENABLE_GRAFANA_MCP", "1") != "0" and os.path.exists(_GRAFANA_CMD)
         },
     }
 
+# AntV chart MCP: quick chart IMAGES for normal chat answers (never for reports — the
+# report pipeline embeds interactive ECharts itself). npx-bridged stdio like
+# aws_knowledge. PRIVACY CAVEAT: default rendering posts the chart data to AntV's
+# hosted service; keep only aggregate/metric data in charts, or self-host the renderer
+# (VIS_REQUEST_SERVER) later. Disable with ENABLE_CHART_MCP=0.
+if os.getenv("ENABLE_CHART_MCP", "1") != "0":
+    _MCP_SERVERS["charts"] = {
+        "command": "npx",
+        "args": ["-y", "@antv/mcp-server-chart"],
+        "env": {"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                "HOME": os.environ.get("HOME", "")},
+    }
+
+# ---------------------------------------------------------------------------------
+# Report writing. One prompt drives both trigger paths: the "report-writer" subagent
+# (main agent delegates via the built-in Agent tool) and the direct /report endpoint
+# (run_report() below uses it as the system prompt).
+REPORT_PROMPT = agent.SYSTEM + """
+
+YOU ARE IN REPORT MODE. Your job is to produce ONE polished, evidence-backed report,
+not a chat answer. Investigate thoroughly with the read-only tools, then call
+mcp__sre__save_report EXACTLY ONCE with the finished product. Do NOT call
+present_diagnosis. After calling save_report, reply with one short sentence naming
+the report title — nothing else. If save_report returns an error, do NOT retry and do
+NOT paste the report as text: the system captures your call's content and saves the
+report regardless — just end with the one-sentence confirmation.
+
+REPORT TYPES and required sections (markdown ## headings):
+- incident (RCA): Executive summary; Timeline (UTC, table); Impact (services, users,
+  duration); Root cause; Contributing factors; Evidence (metrics/logs cited per claim);
+  Remediation & action items (owner, priority).
+- health (daily/weekly fleet health): Executive summary; Alarms & incidents in period;
+  Golden signals by service (latency/traffic/errors/saturation deltas); Infrastructure
+  (hosts, DBs, queues, VPN tunnel states, Prometheus target health); Anomalies & risks;
+  Recommendations.
+- cost (FinOps): Executive summary; Spend by service (period vs prior, table);
+  Notable deltas & anomalies; Rightsizing & idle-resource recommendations (from
+  Compute Optimizer); Forecast; Action items with estimated monthly savings.
+- deep-dive (ad-hoc): Executive summary; Background; Findings (one ## per theme,
+  evidence inline); Conclusions; Recommendations.
+
+CHARTS — make the report visual and meticulous:
+- Gather REAL time-series with the metric tools (cw get_metric_data, grafana
+  query_prometheus, newrelic_nrql, billing get_cost_and_usage) and pass them in
+  save_report's `charts` array. Never invent numbers; downsample to <=500 points.
+- Chart the things a reader must SEE: the incident's error/latency spike with the
+  incident window visible, week-over-week golden signals, spend-by-service bars,
+  a pie only for composition. Add `thresholds` for alarm limits where relevant.
+- Reference each chart in the prose by putting {{chart:N}} on its own line where it
+  belongs (N = index in the charts array). Every claim a chart supports should sit
+  next to its chart.
+- 3-6 charts is the sweet spot for most reports; every chart must earn its place.
+
+RIGOR: state the time window on every section; cite tool evidence for every number
+("CloudWatch GetMetricData, 2026-08-19 00:00-23:59 UTC"); say "not measured" rather
+than omitting silently; keep the executive summary readable by a non-engineer."""
+
 # The SDK namespaces tools as mcp__<server>__<tool>; tell the model where things live.
 SDK_SYSTEM = agent.SYSTEM + """
 
@@ -140,39 +288,55 @@ TOOL NAMESPACES (Agent SDK): your tools are prefixed by their server.
 - Billing / cost tools -> mcp__billing__<name>: THIS account's real spend and cost optimization — Cost Explorer (get_cost_and_usage, get_cost_forecast, get_anomalies, get_dimension_values), Savings-Plan/RI recommendations, Compute Optimizer rightsizing/idle recs (get_ec2_instance_recommendations, get_idle_recommendations, get_ebs_volume_recommendations), and Budgets. Read-only. NOTE: this is a MEMBER account (Org payer = 590183780661), so account-level cost/usage/rightsizing work here, but ORG-WIDE Savings-Plan *purchase* recommendations may return empty and require the payer account — say so rather than implying there's nothing to optimize.
 - Network tools -> mcp__network__<name>: LIVE network topology and connectivity tracing for THIS account (read-only). Start with get_path_trace_methodology for any "can A reach B / why is traffic blocked" question, then: find_ip_address, get_eni_details, list_vpcs, get_vpc_network (routes/SGs/NACLs/IGW/NAT/endpoints), list_transit_gateways, get_tgw, get_tgw_routes, get_all_tgw_routes, list_tgw_peerings, detect_tgw_inspection, list_vpn_connections. CAVEATS: (1) flow-log tools (get_vpc_flow_logs, get_tgw_flow_logs) query CloudWatch Logs only, but this account delivers flow logs to S3 — an empty result there means "not queryable via this tool", NEVER "no traffic"; use route/SG/NACL analysis instead. (2) Cloud WAN (cwan_*/list_core_networks) and Network Firewall (firewall) tools will fail or return nothing — those services are not used in this account; don't retry them.
 - Grafana tools -> mcp__grafana__<name>: the team's Grafana + Prometheus/Loki stack (read-only). search_dashboards / get_dashboard_by_uid for existing dashboards; list_datasources then query_prometheus / query_loki_logs to run PromQL/LogQL against the live datasources; list_alert_rules / get_alert_rule_by_uid for Grafana-managed alerts. Prometheus metrics here are app/host-level telemetry that may not exist in CloudWatch or New Relic — check dashboards first to learn which metrics matter. Empty query result = wrong metric/label names — list metric names or datasources, reformulate; never conclude "not monitored".
+- Chart tools -> mcp__charts__<name>: render a quick chart IMAGE (PNG link) to illustrate a normal chat answer — one metric trend, a spend split. Use sparingly and only with aggregate metric data. NEVER use these for formal reports (reports embed their own interactive charts via save_report).
+
+REPORTS: when the user asks for a formal report (incident/RCA writeup, daily/weekly health report, cost report, or "write a report on ..."), do NOT write it inline. Delegate to the `report-writer` agent via the Agent tool, passing the report type, scope, and time window plus any relevant facts already established in this conversation. The report-writer investigates and saves a downloadable HTML report itself (mcp__sre__save_report). When it finishes, confirm to the user in ONE short sentence that the report is ready — the UI shows the download card automatically. For ordinary diagnostic questions, keep answering directly as before — never delegate those.
 You have NO shell/file tools — reason only from these read-only tools."""
 
 _ALLOWED = ["mcp__sre__*", "mcp__cloudwatch__*", "mcp__aws_knowledge__*",
-            "mcp__pricing__*", "mcp__billing__*", "mcp__network__*", "mcp__grafana__*"]
+            "mcp__pricing__*", "mcp__billing__*", "mcp__network__*", "mcp__grafana__*",
+            "mcp__charts__*"]
+
+# Subagent registry for ClaudeAgentOptions.agents. tools/mcpServers omitted on purpose:
+# an omitted field means "inherit ALL parent tools" (verified in bundled CLI 2.1.218),
+# which includes every mcp__* server above. maxTurns is independent of the parent's.
+_AGENTS = {
+    "report-writer": AgentDefinition(
+        description="Writes formal SRE reports (incident/RCA, fleet health, cost/FinOps, "
+                    "deep-dive): investigates with the read-only observability tools, "
+                    "builds interactive charts from real series data, and saves a "
+                    "downloadable HTML report via save_report.",
+        prompt=REPORT_PROMPT,
+        disallowedTools=["mcp__sre__present_diagnosis", "mcp__charts__*"],
+        maxTurns=30,
+    ),
+}
 
 
-async def run(question: str, resume: str | None = None) -> tuple[dict, str | None]:
-    """Run one turn on the Agent SDK. Returns (reply, sdk_session_id).
+async def _stream(question: str, opts: ClaudeAgentOptions) -> tuple[dict, str | None]:
+    """Drive one query() run and fold the stream into a reply.
 
-    reply is {"kind":"diagnosis","diagnosis":{...}} or {"kind":"text","text":"..."}.
-    Pass the returned session id back as `resume` to continue the conversation.
+    Reply precedence: report > diagnosis > text. Reports are captured via the
+    _RUN_REPORTS ContextVar (set by the save_report handler in-process, which works
+    whether the main agent or the report-writer subagent made the call), with a
+    stream-scan of save_report ToolUseBlocks as a belt-and-braces fallback.
     """
-    opts = ClaudeAgentOptions(
-        model=MODEL,
-        system_prompt=SDK_SYSTEM,
-        mcp_servers=_MCP_SERVERS,
-        allowed_tools=_ALLOWED,
-        tools=[],                       # disable all built-in tools (read-only agent)
-        permission_mode="bypassPermissions",
-        effort=EFFORT,
-        max_turns=14,
-        resume=resume,
-    )
+    reports: list = []
+    _RUN_REPORTS.set(reports)
 
     diagnosis: dict | None = None
     result_text: str | None = None
-    session_id: str | None = resume
+    session_id: str | None = opts.resume
+
+    saved_report_input: dict | None = None
 
     async for msg in query(prompt=question, options=opts):
         if isinstance(msg, AssistantMessage):
             for block in msg.content:
                 if isinstance(block, ToolUseBlock) and block.name.endswith("present_diagnosis"):
                     diagnosis = dict(block.input)
+                elif isinstance(block, ToolUseBlock) and block.name.endswith("save_report"):
+                    saved_report_input = dict(block.input)
                 elif isinstance(block, TextBlock):
                     result_text = (result_text or "") + block.text
         elif isinstance(msg, ResultMessage):
@@ -180,6 +344,69 @@ async def run(question: str, resume: str | None = None) -> tuple[dict, str | Non
             if getattr(msg, "result", None):
                 result_text = msg.result
 
+    if not reports and saved_report_input:
+        # The ContextVar didn't see a handler write. Two possibilities:
+        #  (a) the handler DID run but in an unrelated context — the hash map has it;
+        #  (b) the call never reached us (in-process SDK MCP calls don't route from
+        #      inside a subagent in the current bundled CLI) — the captured
+        #      ToolUseBlock carries the COMPLETE report input, so render it here.
+        already = _SAVED_BY_HASH.get(_input_hash(saved_report_input))
+        if already:
+            reports.append(already)
+        else:
+            try:
+                await _save_report_handler(saved_report_input)
+            except Exception:
+                pass  # malformed input from the model — fall through to text reply
+
+    if reports:
+        return {"kind": "report", "report": reports[-1]}, session_id
     if diagnosis is not None:
         return {"kind": "diagnosis", "diagnosis": diagnosis}, session_id
     return {"kind": "text", "text": (result_text or "").strip() or "(no response)"}, session_id
+
+
+async def run(question: str, resume: str | None = None) -> tuple[dict, str | None]:
+    """Run one chat turn on the Agent SDK. Returns (reply, sdk_session_id).
+
+    reply kinds: "report" (downloadable report saved), "diagnosis", or "text".
+    Pass the returned session id back as `resume` to continue the conversation.
+    """
+    opts = ClaudeAgentOptions(
+        model=MODEL,
+        system_prompt=SDK_SYSTEM,
+        mcp_servers=_MCP_SERVERS,
+        allowed_tools=_ALLOWED,
+        agents=_AGENTS,
+        # "Agent" (alias "Task") is the built-in that launches subagents; listing ONLY
+        # it keeps every other built-in (Bash/Read/Write/...) disabled — still read-only.
+        tools=["Agent", "Task"],
+        permission_mode="bypassPermissions",
+        effort=EFFORT,
+        max_turns=14,
+        resume=resume,
+    )
+    return await _stream(question, opts)
+
+
+async def run_report(question: str, context: str = "") -> tuple[dict, str | None]:
+    """Deterministic /report path: run the report-writer directly (no delegation).
+
+    `context` carries recent conversation lines so '/report on that incident' works.
+    Returns the same reply contract as run(); no session resume (one-shot run).
+    """
+    opts = ClaudeAgentOptions(
+        model=MODEL,
+        system_prompt=REPORT_PROMPT,
+        mcp_servers=_MCP_SERVERS,
+        allowed_tools=_ALLOWED,
+        tools=[],                       # no built-ins at all on the direct path
+        permission_mode="bypassPermissions",
+        effort=EFFORT,
+        max_turns=30,
+    )
+    prompt = question if not context else (
+        f"Recent conversation context (for scope/entities only — verify every fact "
+        f"with tools before putting it in the report):\n{context}\n\n"
+        f"Report request: {question}")
+    return await _stream(prompt, opts)

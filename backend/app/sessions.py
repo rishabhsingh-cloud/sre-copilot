@@ -111,6 +111,8 @@ def get_transcript(session_id: str) -> list[dict[str, Any]]:
             out.append({"role": "user", "text": r["content"]})
         elif r["kind"] == "diagnosis":
             out.append({"role": "assistant", "kind": "diagnosis", "diagnosis": json.loads(r["content"])})
+        elif r["kind"] == "report":
+            out.append({"role": "assistant", "kind": "report", "report": json.loads(r["content"])})
         else:
             out.append({"role": "assistant", "kind": "text", "text": r["content"]})
     return out
