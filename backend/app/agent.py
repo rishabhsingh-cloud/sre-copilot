@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 import os
+import time
+from datetime import datetime, timezone
 
 import httpx
 from anthropic import Anthropic
@@ -63,9 +65,13 @@ Investigation discipline — never conclude from a single empty result:
 - CloudWatch logs gotcha: to list log groups pass no/relevant prefix (an EMPTY prefix returns nothing), then run Logs Insights on the right group for the window.
 - For "what caused X", name the culprit — don't stop at the symptom ("memory hit 100% -> OOM"). Pull the top process (NR ProcessSample) and/or OOM-killer/error lines (Logs Insights) for the exact window before concluding.
 
+Latency RCA discipline (from a real misdiagnosis on this fleet):
+- NEVER diagnose from the incident window alone — run the same query over a multi-hour baseline too. Chronic slowness only becomes an incident under concurrency, and a short window hides both the baseline and the trigger (rps delta, one client's burst/retry storm).
+- Attribute time with un-sampled Transaction attributes (externalDuration vs databaseDuration) and Metric timeslices, NOT sampled Spans; a hung dependency shows extreme latency with ZERO errors. When many endpoints slow together, they may be queued victims (high duration, ~0 DB/external time) — find who holds the workers (few calls, huge externalDuration) and pivot into that internal service's own transactions until the wait lands on a terminal dependency.
+
 Process every question by:
 1. Call get_topology to see services and their selectors if you need them.
-2. Call list_firing_alarms and/or get_service_health for the relevant service(s). IMPORTANT: get_topology lists ONLY the 7 core services — it is NOT the whole fleet. For ANY resource that isn't one of those 7 — a specific host, a shared datastore (Elasticsearch/Redpanda/RabbitMQ), a single Mongo replica, a router/proxy, or a resource referenced by IP or EC2 instance id — use find_resource against the full 167-node graph. find_resource matches on name, private IP, or instance id, so you can resolve an IP or i-... id straight to a node name. For a role/type reference like "the routers" or "the proxies", call find_resource with the bare noun ("router", "proxy", "mongo") to enumerate EVERY match. Never answer "that resource doesn't exist" just because it isn't in get_topology — search the fleet first.
+2. Call list_firing_alarms and/or get_service_health for the relevant service(s). IMPORTANT: get_topology lists ONLY the 7 core services — it is NOT the whole fleet. For ANY resource that isn't one of those 7 — a specific host, a shared datastore (Elasticsearch/Redpanda/RabbitMQ), a single Mongo replica, a router/proxy, or a resource referenced by IP or EC2 instance id — use find_resource against the full fleet graph (EVERY EC2 instance auto-discovered from AWS, refreshed on a schedule — each response reports the snapshot's age and node count). find_resource matches on name, private IP, or instance id, so you can resolve an IP or i-... id straight to a node name. For a role/type reference like "the routers" or "the proxies", call find_resource with the bare noun ("router", "proxy", "mongo") to enumerate EVERY match. Never answer "that resource doesn't exist" just because it isn't in get_topology — search the fleet first. And a find_resource miss is a SNAPSHOT miss, not proof of absence: when live network-topology tools are available, confirm against AWS directly (look up the IP/ENI/instance live) before concluding a resource is gone or never existed.
 3. To PROVE root cause, use the right altitude. For LATENCY / SLOW / ERROR questions, prefer the New Relic nr_ tools (NRQL/APM) to pinpoint the exact slow transaction, endpoint, or query and its error rate — then correlate with cw_ host metrics (memory/CPU/disk) to explain WHY. For infra/up-down questions, cw_ tools are enough: alarm history (cw_get_alarm_history), the metric behind it (cw_analyze_metric / cw_get_metric_data), or the logs (cw_execute_log_insights_query). Use the lightweight get_metric for a single datapoint when that is all you need.
 4. When a recommendation needs a documented procedure, consult aws-knowledge — keep every suggestion read-only and replica-aware.
 5. For a real diagnostic question (something is or might be wrong — "is X healthy?", "why is Y alerting?", "is anything down?"), finish by calling present_diagnosis EXACTLY ONCE — that structured call IS your answer, do not also write prose. Set `highlight` to the real infra node name(s) of the true culprit (topology/graph labels like 'ApiRouter', not New Relic names) so the map zooms to it; when New Relic named the slow app, translate it to the infra node via find_resource before filling highlight.
@@ -84,7 +90,7 @@ Keep node health honest: 'crit' only for confirmed failure/ALARM, 'warn' for pre
 TOOLS = [
     {
         "name": "get_topology",
-        "description": "Return the stored service topology (services, tiers, edges, selectors) and known risks.",
+        "description": "Return the CURATED service topology: the 7 core product services (tiers, edges, selectors), shared infra, and known risks. This is a hand-grouped map of the core services ONLY — it is NOT the whole fleet. For any other resource use find_resource (full fleet snapshot) or the live network tools.",
         "input_schema": {"type": "object", "properties": {}},
     },
     {
@@ -103,7 +109,7 @@ TOOLS = [
     },
     {
         "name": "find_resource",
-        "description": "Search the FULL fleet graph (all 167 nodes from the infra map, not just the 7 core services) by name substring, private IP (e.g. 10.200.10.26), OR EC2 instance id (e.g. i-08c1454a7eaef4742), and return each match with its instance id, private IP, AZ, state, live alarms and target health. Use for ANYTHING that isn't a core service, or to resolve an IP / instance id / role word to a real node — e.g. find_resource('router') lists every router, find_resource('i-08c1454a7eaef4742') names that instance.",
+        "description": "Search the FULL fleet graph (every EC2 instance auto-discovered from AWS, not just the 7 core services; refreshed on a schedule — the response reports the snapshot age and total node count) by name substring, private IP (e.g. 10.200.10.26), OR EC2 instance id (e.g. i-08c1454a7eaef4742), and return each match with its instance id, private IP, AZ, state, live alarms and target health. Use for ANYTHING that isn't a core service, or to resolve an IP / instance id / role word to a real node — e.g. find_resource('router') lists every router, find_resource('i-08c1454a7eaef4742') names that instance. A zero-match result is a snapshot miss, NOT proof the resource doesn't exist — verify live before concluding absence.",
         "input_schema": {
             "type": "object",
             "properties": {"name": {"type": "string", "description": "substring of the resource name/label"}},
@@ -187,7 +193,13 @@ TOOLS.append({
         "application-level APM: per-app/transaction latency, slowest endpoints, "
         "slow database segments, error rate, throughput. NRQL is SQL-like, e.g. "
         "\"SELECT percentile(duration,95)*1000 AS p95_ms FROM Transaction FACET appName SINCE 30 minutes ago LIMIT 20\". "
-        "Only SELECT/SHOW queries are allowed."
+        "Only SELECT/SHOW queries are allowed. Results are capped at 200 rows (a "
+        "'truncated' flag tells you when) — prefer aggregates (FACET, average, "
+        "percentile, LIMIT) over raw-row pulls. The response includes the metadata "
+        "New Relic actually applied (real time window, facets, event types). To "
+        "discover the schema: `SHOW EVENT TYPES`, then "
+        "`SELECT keyset() FROM <EventType> SINCE 1 day ago` for its attributes, and "
+        "`SELECT uniques(appName) FROM Transaction` for valid WHERE values."
     ),
     "input_schema": {
         "type": "object",
@@ -200,8 +212,16 @@ TOOLS.append({
 })
 
 
+_NRQL_MAX_ROWS = 200          # rows handed back to the model (context guard)
+_NRQL_TIMEOUT_S = 90          # NerdGraph-side NRQL timeout (default is too short for heavy queries)
+
+
 def _nrql(query: str, account_id: int | None = None) -> dict:
-    """Read-only NRQL via NerdGraph. Rejects any non-SELECT/SHOW query."""
+    """Read-only NRQL via NerdGraph. Rejects any non-SELECT/SHOW query.
+
+    Returns results (capped at _NRQL_MAX_ROWS, with an explicit truncation flag),
+    plus the metadata NerdGraph reports (actual time window, facets, event types)
+    so the model knows what it really queried. Retries once on transient failures."""
     key = os.getenv("NEWRELIC_API_KEY", "").strip()
     if not key:
         return {"error": "NEWRELIC_API_KEY is not set"}
@@ -209,18 +229,61 @@ def _nrql(query: str, account_id: int | None = None) -> dict:
     head = q.lstrip("(").lstrip().lower()
     if not (head.startswith("select") or head.startswith("show")):
         return {"error": "refused: only read-only SELECT/SHOW NRQL is permitted"}
-    gql = "query($a:Int!,$q:Nrql!){ actor { account(id:$a){ nrql(query:$q){ results } } } }"
+    gql = ("query($a:Int!,$q:Nrql!){ actor { account(id:$a){ "
+           f"nrql(query:$q, timeout:{_NRQL_TIMEOUT_S}){{ results "
+           "metadata { timeWindow { since until } facets eventTypes } } } } }")
     aid = int(account_id or NR_DEFAULT_ACCOUNT)
-    try:
-        r = httpx.post(NR_GRAPHQL,
-                       headers={"Content-Type": "application/json", "API-Key": key},
-                       json={"query": gql, "variables": {"a": aid, "q": q}}, timeout=45)
-        j = r.json()
-        if j.get("errors"):
-            return {"error": j["errors"]}
-        return {"account_id": aid, "results": j["data"]["actor"]["account"]["nrql"]["results"]}
-    except Exception as e:
-        return {"error": str(e)}
+
+    j = None
+    for attempt in (1, 2):
+        try:
+            r = httpx.post(NR_GRAPHQL,
+                           headers={"Content-Type": "application/json", "API-Key": key},
+                           json={"query": gql, "variables": {"a": aid, "q": q}},
+                           timeout=_NRQL_TIMEOUT_S + 15)
+            if r.status_code >= 500 and attempt == 1:
+                continue  # transient NerdGraph hiccup — retry once
+            j = r.json()
+            break
+        except (httpx.TransportError, ValueError) as e:
+            if attempt == 2:
+                return {"error": f"NerdGraph request failed after retry: {e}"}
+        except Exception as e:
+            return {"error": str(e)}
+    if j is None:
+        return {"error": "NerdGraph returned a 5xx twice — try again shortly"}
+
+    if j.get("errors"):
+        # Compact: the model needs the message, not the full GraphQL error envelope.
+        msgs = [e.get("message", str(e)) for e in j["errors"]]
+        return {"error": msgs, "hint": "check event type / attribute names — discover the "
+                "schema with `SHOW EVENT TYPES` or `SELECT keyset() FROM <EventType> "
+                "SINCE 1 day ago`, then reformulate"}
+
+    block = (((j.get("data") or {}).get("actor") or {}).get("account") or {}).get("nrql") or {}
+    rows = block.get("results") or []
+    out = {"account_id": aid,
+           "results": rows[:_NRQL_MAX_ROWS],
+           "row_count": len(rows),
+           "metadata": block.get("metadata")}
+    if len(rows) > _NRQL_MAX_ROWS:
+        out["truncated"] = (f"showing {_NRQL_MAX_ROWS} of {len(rows)} rows — aggregate "
+                            "(FACET/average/percentile) or add LIMIT instead of pulling raw rows")
+    if not rows:
+        out["hint"] = ("0 rows is usually a wrong event type, attribute, appName, or time "
+                       "window — NOT 'no data'. Discover what exists with `SHOW EVENT TYPES` "
+                       "or `SELECT keyset() FROM <EventType> SINCE 1 day ago`, check "
+                       "WHERE-clause values (`SELECT uniques(appName) FROM Transaction`), "
+                       "and widen SINCE before concluding anything is unmonitored.")
+    elif len(rows) == 1 and all(v in (0, None) for v in rows[0].values()):
+        # Aggregates (count/average/…) NEVER return 0 rows — a misspelled event type,
+        # attribute, or appName silently comes back as one all-zero/null row instead.
+        out["hint"] = ("single all-zero/null row: either genuinely zero, OR a misspelled "
+                       "event type / attribute / WHERE value (aggregates never error on "
+                       "those — they return 0). If zero is unexpected, verify names with "
+                       "`SHOW EVENT TYPES`, `SELECT keyset() FROM <EventType>`, or "
+                       "`SELECT uniques(appName) FROM Transaction` before trusting it.")
+    return out
 
 
 def _safe(fn, *a, **k):
@@ -233,12 +296,26 @@ def _safe(fn, *a, **k):
         return {"error": str(e)}
 
 
+def _snapshot_meta(path) -> dict:
+    """Freshness of a stored data file, so the model knows how stale the snapshot is
+    and can decide to verify live (network MCP tools) instead of trusting it."""
+    try:
+        m = path.stat().st_mtime
+        return {"refreshed_utc": datetime.fromtimestamp(m, tz=timezone.utc).strftime("%Y-%m-%d %H:%M"),
+                "age_minutes": int((time.time() - m) / 60)}
+    except OSError:
+        return {}
+
+
 def _run_tool(name: str, args: dict):
     if name == "get_topology":
         t = topology.load()
         return {"services": [{"id": s["id"], "name": s["name"], "criticality": s["criticality"],
                                "nodes": s["nodes"], "edges": s["edges"]} for s in t["services"]],
-                "shared_infra": t["shared_infra"], "known_risks": t["known_risks"]}
+                "shared_infra": t["shared_infra"], "known_risks": t["known_risks"],
+                "snapshot": _snapshot_meta(topology._DATA),
+                "note": "curated map of the 7 core services only — the fleet has many more "
+                        "resources; use find_resource (full snapshot) or live network tools"}
     if name == "list_firing_alarms":
         return {"firing": _safe(aws_signals.firing_alarms)}
     if name == "get_service_health":
@@ -253,7 +330,8 @@ def _run_tool(name: str, args: dict):
     if name == "find_resource":
         qy = args["name"].lower()
         hits = []
-        for n in graph.load()["nodes"]:
+        nodes = graph.load()["nodes"]
+        for n in nodes:
             sel = n.get("selectors", {})
             # match on the label, the private IP, OR the EC2 instance id
             hay = " ".join(str(x) for x in (n["label"], sel.get("instance_id"), sel.get("private_ip")) if x).lower()
@@ -267,7 +345,15 @@ def _run_tool(name: str, args: dict):
                     "alarms": _safe(aws_signals.alarms_matching, [ip]) if ip else [],
                     "target_health": _safe(aws_signals.target_health, tgs) if tgs else [],
                 })
-        return {"matches": hits[:10], "total": len(hits)}
+        out = {"matches": hits[:10], "total": len(hits),
+               "snapshot": {**_snapshot_meta(graph._DATA), "fleet_nodes": len(nodes)}}
+        if not hits:
+            out["hint"] = ("no match in the stored fleet snapshot — this is NOT proof the "
+                           "resource doesn't exist. Retry a shorter substring or another "
+                           "identity (IP / instance id), and verify LIVE with the network "
+                           "topology tools (find the IP/ENI/instance directly in AWS) "
+                           "before concluding absence.")
+        return out
     if name == "get_metric":
         return _safe(aws_signals.metric_stat,
                      args["namespace"], args["metric"], args.get("dimensions", {}),
