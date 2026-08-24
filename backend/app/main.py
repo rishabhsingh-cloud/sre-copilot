@@ -11,6 +11,7 @@ load_dotenv()
 
 from fastapi import FastAPI, HTTPException, Response  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from fastapi.responses import StreamingResponse  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 from . import aws_signals, graph, report_html, sdk_agent, sessions, topology  # noqa: E402
@@ -142,6 +143,44 @@ async def chat(body: Chat):
     else:
         sessions.record_message(sid, "assistant", "text", reply.get("text", ""))
     return {"session_id": sid, "reply": reply}
+
+
+def _persist_reply(sid: str, reply: dict, sdk_sid: str | None) -> None:
+    """Store one finished assistant turn (same rules as /chat)."""
+    if sdk_sid:
+        sessions.set_sdk_session(sid, sdk_sid)
+    if reply.get("kind") == "diagnosis":
+        sessions.record_message(sid, "assistant", "diagnosis", reply["diagnosis"])
+    elif reply.get("kind") == "report":
+        sessions.record_message(sid, "assistant", "report", reply["report"])
+    else:
+        sessions.record_message(sid, "assistant", "text", reply.get("text", ""))
+
+
+@app.post("/chat/stream")
+async def chat_stream(body: Chat):
+    """Same as /chat, but streams live investigation progress as SSE while the agent
+    runs — `thinking` / `tool` / `agent` events, then one `final` event carrying the
+    normal {session_id, reply} payload. The reply is persisted by the agent task
+    itself, so a client that disconnects mid-run still gets the answer in history."""
+    q = body.question.strip()
+    if not q:
+        raise HTTPException(400, "empty question")
+    sid = body.session_id or sessions.new_id()
+    sessions.ensure_session(sid, title=q)
+    sessions.record_message(sid, "user", "text", q)
+    resume = sessions.sdk_session(sid)
+
+    async def gen():
+        async for ev in sdk_agent.run_streaming(
+                q, resume, on_done=lambda reply, sdk_sid: _persist_reply(sid, reply, sdk_sid)):
+            if ev["type"] == "final":
+                ev = {"type": "final", "session_id": sid, "reply": ev["reply"]}
+            yield f"data: {json.dumps(ev, default=str)}\n\n"
+
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache",
+                                      "X-Accel-Buffering": "no"})
 
 
 @app.post("/report")

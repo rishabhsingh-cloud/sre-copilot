@@ -172,10 +172,14 @@ server {
     # API paths go STRAIGHT to the backend (:8100). Do NOT route these through Next —
     # Next's rewrite/undici proxy times out long Opus calls at ~30s (backend needs 50-90s).
     # nginx's 600s timeout governs instead (/report runs take 5-9 min).
+    # proxy_buffering off is REQUIRED for /chat/stream (SSE live progress) — with
+    # buffering on, nginx holds the event stream until the run ends and the UI sees
+    # nothing until the answer. The backend also sends X-Accel-Buffering: no.
     location ~ ^/(reveal-data|ask|chat|report|reports|topology|firing|graph|architecture|packing|health)(/|$) {
         proxy_pass http://127.0.0.1:8100;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
+        proxy_buffering off;
         proxy_read_timeout 600s;
         proxy_send_timeout 600s;
         proxy_connect_timeout 10s;

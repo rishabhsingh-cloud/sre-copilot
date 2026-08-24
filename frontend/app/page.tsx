@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { chat, report as reportApi, resetChat, listChats, getHistory, type Diagnosis, type Report, type ChatSummary } from "../lib/api";
+import { chatStream, report as reportApi, resetChat, listChats, getHistory, type Diagnosis, type Report, type ChatSummary } from "../lib/api";
 
 // Minimal, dependency-free inline Markdown: **bold**, `code`, and ![alt](url) images
 // (so chart images from the charts MCP render in chat). Newlines/bullets are preserved
@@ -136,6 +136,81 @@ function DiagnosisCard({ diag }: { diag: Diagnosis }) {
   );
 }
 
+// ---- Live investigation activity feed ---------------------------------------------
+// Streamed while the agent works (tool calls, thinking snippets, subagent progress);
+// transient by design — NEVER stored in `messages` (which persists to localStorage).
+
+type ActivityItem = { kind: "thinking" | "tool" | "agent"; label: string; detail?: string; progress?: boolean };
+
+function fmtTokens(n: number): string {
+  return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
+}
+
+function FeedRow({ it, live }: { it: ActivityItem; live?: boolean }) {
+  const thinking = it.kind === "thinking";
+  // Tool labels are "Source · action" — bold the source instead of using an icon.
+  const dot = !thinking ? it.label.indexOf("·") : -1;
+  const source = dot > 0 ? it.label.slice(0, dot).trim() : null;
+  const action = dot > 0 ? it.label.slice(dot + 1).trim() : it.label;
+  return (
+    <div style={{ display: "flex", gap: 8, padding: "6px 0", borderTop: "1px solid #f0f0ec", animation: "sre-fade-in .3s ease both" }}>
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div className={live ? "sre-shimmer" : undefined}
+          style={{ fontSize: 13, fontStyle: thinking ? "italic" : undefined,
+                   color: live ? undefined : thinking ? "#888" : "#333" }}>
+          {source ? <><strong>{source}</strong> · {action}</> : thinking ? action : <strong>{action}</strong>}
+        </div>
+        {it.detail ? (
+          <div style={{ fontSize: 12, color: "#999", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.detail}</div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function ActivityFeed({ items }: { items: ActivityItem[] }) {
+  const [secs, setSecs] = useState(0);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => { const t = setInterval(() => setSecs((s) => s + 1), 1000); return () => clearInterval(t); }, []);
+  useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" }); }, [items.length]);
+  const mm = Math.floor(secs / 60), ss = String(secs % 60).padStart(2, "0");
+  return (
+    <div style={{ margin: "10px 0", background: "#f7f7f4", border: "1px solid #ecece8", borderRadius: "12px 12px 12px 2px", padding: "12px 14px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <span style={{ width: 8, height: 8, borderRadius: 999, background: "#2b3a8c", animation: "sre-pulse 1.2s ease-in-out infinite", flexShrink: 0 }} />
+        <span className="sre-shimmer" style={{ fontSize: 13, fontWeight: 600 }}>Investigating…</span>
+        <span style={{ marginLeft: "auto", fontSize: 12, color: "#999", fontVariantNumeric: "tabular-nums" }}>{mm}:{ss}</span>
+      </div>
+      {items.length ? (
+        <div ref={listRef} style={{ marginTop: 8, maxHeight: 220, overflowY: "auto" }}>
+          {items.map((it, i) => <FeedRow key={i} it={it} live={i === items.length - 1} />)}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// After the answer lands, the feed collapses to one expandable line above it.
+function CollapsedActivity({ items, secs }: { items: ActivityItem[]; secs: number }) {
+  const [open, setOpen] = useState(false);
+  const steps = items.filter((i) => i.kind !== "thinking").length;
+  return (
+    <div style={{ margin: "2px 0 6px" }}>
+      <button onClick={() => setOpen((o) => !o)}
+        style={{ fontSize: 12, color: "#888", background: "none", border: "none", cursor: "pointer", padding: "2px 0", display: "flex", alignItems: "center", gap: 6 }}>
+        <span style={{ color: "#1f9d55" }}>✓</span>
+        <span>Investigated · {steps} {steps === 1 ? "check" : "checks"} · {secs}s</span>
+        <span style={{ fontSize: 10 }}>{open ? "▾" : "▸"}</span>
+      </button>
+      {open ? (
+        <div style={{ background: "#f7f7f4", border: "1px solid #ecece8", borderRadius: 10, padding: "6px 12px", marginTop: 4, maxHeight: 260, overflowY: "auto" }}>
+          {items.map((it, i) => <FeedRow key={i} it={it} />)}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export default function Page() {
   const [q, setQ] = useState("");
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -146,6 +221,11 @@ export default function Page() {
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [histOpen, setHistOpen] = useState(true);
   const [mapView, setMapView] = useState<"network" | "l7" | "aws">("network");
+  // Live investigation feed: transient per-run state, kept OUT of `messages`
+  // (which persists to localStorage). `lastRun` powers the collapsed summary line.
+  const [activity, setActivity] = useState<ActivityItem[]>([]);
+  const [lastRun, setLastRun] = useState<{ items: ActivityItem[]; secs: number } | null>(null);
+  const activityRef = useRef<ActivityItem[]>([]);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<HTMLIFrameElement | null>(null);
 
@@ -185,7 +265,7 @@ export default function Page() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify({ messages, sessionId })); } catch { /* quota */ }
   }, [messages, sessionId, hydrated]);
 
-  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, loading]);
+  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, loading, activity]);
 
   const refreshChats = () => { listChats().then(setChats).catch(() => {}); };
   useEffect(() => { refreshChats(); }, []);
@@ -198,6 +278,7 @@ export default function Page() {
       setMessages(msgs);
       setSessionId(id);
       setErr("");
+      setLastRun(null);   // feed summaries are per-live-run, not part of history
       const lastDiag = [...msgs].reverse().find(
         (m) => m.role === "assistant" && (m as { kind?: string }).kind === "diagnosis"
       ) as Extract<Msg, { kind: "diagnosis" }> | undefined;
@@ -225,8 +306,33 @@ export default function Page() {
     setErr("");
     setMessages((m) => [...m, { role: "user", text: qq }]);
     setLoading(true);
+    setLastRun(null);
+    activityRef.current = [];
+    setActivity([]);
+    const started = Date.now();
     try {
-      const { session_id, reply } = await (isReport ? reportApi(body, sessionId) : chat(qq, sessionId));
+      const { session_id, reply } = await (isReport
+        ? reportApi(body, sessionId)
+        : chatStream(qq, sessionId, (ev) => {
+            const item: ActivityItem =
+              ev.type === "thinking" ? { kind: "thinking", label: ev.text }
+              : ev.type === "reasoning" ? { kind: "thinking", label: `Reasoning… ~${fmtTokens(ev.tokens)} tokens`, progress: true }
+              : ev.type === "agent" ? { kind: "agent", label: ev.label, detail: ev.detail }
+              : { kind: "tool", label: ev.label, detail: ev.detail };
+            const prev = activityRef.current;
+            // Reasoning ticks update one row in place instead of appending.
+            activityRef.current =
+              item.progress && prev.length && prev[prev.length - 1].progress
+                ? [...prev.slice(0, -1), item]
+                : [...prev, item];
+            setActivity(activityRef.current);
+          }));
+      if (activityRef.current.length)
+        setLastRun({
+          items: activityRef.current.map((it) =>
+            it.progress ? { ...it, label: it.label.replace("Reasoning…", "Reasoned"), progress: false } : it),
+          secs: Math.max(1, Math.round((Date.now() - started) / 1000)),
+        });
       setSessionId(session_id);
       setMessages((m) => [...m,
         reply.kind === "diagnosis" ? { role: "assistant", kind: "diagnosis", diagnosis: reply.diagnosis }
@@ -238,6 +344,8 @@ export default function Page() {
       setErr("The agent request failed — check the backend logs and your ANTHROPIC_API_KEY.");
     } finally {
       setLoading(false);
+      setActivity([]);
+      activityRef.current = [];
     }
   }
 
@@ -246,6 +354,7 @@ export default function Page() {
     setMessages([]);
     setSessionId(null);
     setErr("");
+    setLastRun(null);
     highlightOnMap("");
     refreshChats();
   }
@@ -332,6 +441,7 @@ export default function Page() {
                 </div>
               ) : (
                 <div key={i} style={{ margin: "10px 0" }}>
+                  {i === messages.length - 1 && lastRun ? <CollapsedActivity items={lastRun.items} secs={lastRun.secs} /> : null}
                   <div style={{ background: "#f7f7f4", border: "1px solid #ecece8", borderRadius: "12px 12px 12px 2px", padding: "12px 14px" }}>
                     {m.kind === "diagnosis"
                       ? <DiagnosisCard diag={m.diagnosis} />
@@ -343,9 +453,7 @@ export default function Page() {
               )
             )}
 
-            {loading ? (
-              <div style={{ margin: "10px 0", fontSize: 13, color: "#999" }}>Diagnosing…</div>
-            ) : null}
+            {loading ? <ActivityFeed items={activity} /> : null}
             {err ? <div style={{ marginTop: 12, color: "#7a1f1f", fontSize: 13 }}>{err}</div> : null}
 
             {empty ? (

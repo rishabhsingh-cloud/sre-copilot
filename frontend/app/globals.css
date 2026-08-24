@@ -6,3 +6,25 @@ body {
   background: #f7f7f5;
 }
 button { font-family: inherit; cursor: pointer; }
+
+/* Live investigation feed (chat) */
+@keyframes sre-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.75); }
+}
+@keyframes sre-fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sre-shimmer {
+  0% { background-position: -180px 0; }
+  100% { background-position: 180px 0; }
+}
+.sre-shimmer {
+  background: linear-gradient(90deg, #555 30%, #8d9be0 50%, #555 70%);
+  background-size: 180px 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: sre-shimmer 1.8s linear infinite;
+}

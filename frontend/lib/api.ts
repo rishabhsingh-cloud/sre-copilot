@@ -104,6 +104,64 @@ export async function chat(question: string, sessionId: string | null): Promise<
   return r.json();
 }
 
+// Live investigation events streamed by POST /chat/stream (SSE over fetch).
+export type ActivityEvent =
+  | { type: "thinking"; text: string }
+  | { type: "reasoning"; tokens: number }   // live extended-thinking token estimate
+  | { type: "tool"; tool: string; label: string; detail: string }
+  | { type: "agent"; label: string; detail: string }
+  | { type: "final"; session_id: string; reply: ChatReply }
+  | { type: "error"; message: string };
+
+// Streaming chat: fires onEvent for each progress event, resolves on `final`.
+// Falls back to the blocking chat() if the stream endpoint fails (e.g. proxy
+// not updated yet), so the UI always degrades gracefully.
+// Only progress events reach onEvent — `final` resolves the promise, `error` rejects.
+export type ProgressEvent = Exclude<ActivityEvent, { type: "final" } | { type: "error" }>;
+
+export async function chatStream(
+  question: string,
+  sessionId: string | null,
+  onEvent: (ev: ProgressEvent) => void,
+): Promise<ChatResponse> {
+  let r: Response;
+  try {
+    r = await fetch(`${BASE}/chat/stream`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, session_id: sessionId }),
+    });
+    if (!r.ok || !r.body) throw new Error(`stream failed (${r.status})`);
+  } catch {
+    return chat(question, sessionId); // graceful degradation
+  }
+  const reader = r.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    let idx: number;
+    while ((idx = buf.indexOf("\n\n")) >= 0) {
+      const chunk = buf.slice(0, idx);
+      buf = buf.slice(idx + 2);
+      const line = chunk.split("\n").find((l) => l.startsWith("data: "));
+      if (!line) continue;
+      let ev: ActivityEvent;
+      try {
+        ev = JSON.parse(line.slice(6));
+      } catch {
+        continue;
+      }
+      if (ev.type === "final") return { session_id: ev.session_id, reply: ev.reply };
+      if (ev.type === "error") throw new Error(ev.message);
+      onEvent(ev);
+    }
+  }
+  throw new Error("stream ended without a final reply");
+}
+
 // /report command → deterministic report-writer run (same body shape as chat).
 export async function report(question: string, sessionId: string | null): Promise<ChatResponse> {
   const r = await fetch(`${BASE}/report`, {

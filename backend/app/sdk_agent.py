@@ -15,6 +15,7 @@ Tool logic and the system prompt are reused from `agent.py` so there is one sour
 """
 from __future__ import annotations
 
+import asyncio
 import contextvars
 import hashlib
 import json
@@ -31,7 +32,10 @@ from claude_agent_sdk import (  # noqa: E402
     ClaudeAgentOptions,
     ResultMessage,
     AgentDefinition,
+    SystemMessage,
+    TaskProgressMessage,
     TextBlock,
+    ThinkingBlock,
     ToolUseBlock,
     create_sdk_mcp_server,
     query,
@@ -60,7 +64,9 @@ def _make_tool(spec: dict):
         # message stream. The handler only needs to acknowledge the call.
         if _name == "present_diagnosis":
             return {"content": [{"type": "text", "text": "recorded"}]}
-        out = agent._run_tool(_name, args or {})
+        # _run_tool is sync (boto3, httpx.post — NRQL alone can take 90s); run it in a
+        # worker thread so a slow call never blocks the event loop for other requests.
+        out = await asyncio.to_thread(agent._run_tool, _name, args or {})
         return {"content": [{"type": "text", "text": json.dumps(out, default=str)}]}
 
     return tool(name, desc, schema)(handler)
@@ -286,7 +292,7 @@ TOOL NAMESPACES (Agent SDK): your tools are prefixed by their server.
 - AWS Knowledge tools -> mcp__aws_knowledge__<name>: search and read OFFICIAL AWS documentation / best-practices / API references (read-only, public). Use to confirm what a service error or metric means, check service limits/quotas, or ground a remediation in AWS guidance — cite the doc when you rely on it. This is reference knowledge, NOT the customer's live infra; never treat doc examples as facts about this fleet.
 - Pricing tools -> mcp__pricing__<name>: AWS list-price lookups and cost estimates (public pricing data). Use for "what does X cost" and to model the cost of a proposed change (a different instance type, region, or size).
 - Billing / cost tools -> mcp__billing__<name>: THIS account's real spend and cost optimization — Cost Explorer (get_cost_and_usage, get_cost_forecast, get_anomalies, get_dimension_values), Savings-Plan/RI recommendations, Compute Optimizer rightsizing/idle recs (get_ec2_instance_recommendations, get_idle_recommendations, get_ebs_volume_recommendations), and Budgets. Read-only. NOTE: this is a MEMBER account (Org payer = 590183780661), so account-level cost/usage/rightsizing work here, but ORG-WIDE Savings-Plan *purchase* recommendations may return empty and require the payer account — say so rather than implying there's nothing to optimize.
-- Network tools -> mcp__network__<name>: LIVE network topology and connectivity tracing for THIS account (read-only). Start with get_path_trace_methodology for any "can A reach B / why is traffic blocked" question, then: find_ip_address, get_eni_details, list_vpcs, get_vpc_network (routes/SGs/NACLs/IGW/NAT/endpoints), list_transit_gateways, get_tgw, get_tgw_routes, get_all_tgw_routes, list_tgw_peerings, detect_tgw_inspection, list_vpn_connections. CAVEATS: (1) flow-log tools (get_vpc_flow_logs, get_tgw_flow_logs) query CloudWatch Logs only, but this account delivers flow logs to S3 — an empty result there means "not queryable via this tool", NEVER "no traffic"; use route/SG/NACL analysis instead. (2) Cloud WAN (cwan_*/list_core_networks) and Network Firewall (firewall) tools will fail or return nothing — those services are not used in this account; don't retry them.
+- Network tools -> mcp__network__<name>: LIVE network topology and connectivity tracing for THIS account (read-only). These are the LIVE SOURCE OF TRUTH for topology: mcp__sre__get_topology (curated 7-service map) and mcp__sre__find_resource (full-fleet graph) read a stored snapshot refreshed on a schedule — each response reports its snapshot age. When the snapshot misses, looks stale, or the fact must be CURRENT (does this IP/instance exist right now, what is this ENI attached to, which subnet/route/SG applies, anything created in the last hour), confirm live here: find_ip_address resolves an IP to its ENI/instance, get_eni_details expands it, list_vpcs/get_vpc_network map the fabric. Never conclude a resource is absent from the snapshot alone. Start with get_path_trace_methodology for any "can A reach B / why is traffic blocked" question, then: find_ip_address, get_eni_details, list_vpcs, get_vpc_network (routes/SGs/NACLs/IGW/NAT/endpoints), list_transit_gateways, get_tgw, get_tgw_routes, get_all_tgw_routes, list_tgw_peerings, detect_tgw_inspection, list_vpn_connections. CAVEATS: (1) flow-log tools (get_vpc_flow_logs, get_tgw_flow_logs) query CloudWatch Logs only, but this account delivers flow logs to S3 — an empty result there means "not queryable via this tool", NEVER "no traffic"; use route/SG/NACL analysis instead. (2) Cloud WAN (cwan_*/list_core_networks) and Network Firewall (firewall) tools will fail or return nothing — those services are not used in this account; don't retry them.
 - Grafana tools -> mcp__grafana__<name>: the team's Grafana + Prometheus/Loki stack (read-only). search_dashboards / get_dashboard_by_uid for existing dashboards; list_datasources then query_prometheus / query_loki_logs to run PromQL/LogQL against the live datasources; list_alert_rules / get_alert_rule_by_uid for Grafana-managed alerts. Prometheus metrics here are app/host-level telemetry that may not exist in CloudWatch or New Relic — check dashboards first to learn which metrics matter. Empty query result = wrong metric/label names — list metric names or datasources, reformulate; never conclude "not monitored".
 - Chart tools -> mcp__charts__<name>: render a quick chart IMAGE (PNG link) to illustrate a normal chat answer — one metric trend, a spend split. Use sparingly and only with aggregate metric data. NEVER use these for formal reports (reports embed their own interactive charts via save_report).
 
@@ -317,7 +323,64 @@ _AGENTS = {
 }
 
 
-async def _stream(question: str, opts: ClaudeAgentOptions) -> tuple[dict, str | None]:
+# ---------------------------------------------------------------------------------
+# Live-progress events. _stream() optionally reports what the agent is doing (tool
+# calls, thinking snippets, subagent progress) into an asyncio.Queue; /chat/stream
+# forwards them to the browser as SSE so the user can watch the investigation live.
+
+_TOOL_LABELS = {  # un-namespaced tool name -> friendly feed label
+    "get_topology": "Topology · loading service map",
+    "list_firing_alarms": "CloudWatch · checking firing alarms",
+    "get_service_health": "Fleet · checking service health",
+    "find_resource": "Fleet · resolving resource",
+    "get_metric": "CloudWatch · pulling metric",
+    "newrelic_nrql": "New Relic · running NRQL",
+    "present_diagnosis": "Writing up the diagnosis",
+    "save_report": "Rendering the report",
+    "get_active_alarms": "CloudWatch · active alarms",
+    "get_alarm_history": "CloudWatch · alarm history",
+    "get_metric_data": "CloudWatch · metric data",
+    "analyze_metric": "CloudWatch · analysing metric",
+    "describe_log_groups": "CloudWatch · listing log groups",
+    "analyze_log_group": "CloudWatch · analysing logs",
+    "execute_log_insights_query": "CloudWatch · querying logs",
+    "query_prometheus": "Grafana · querying Prometheus",
+    "query_loki_logs": "Grafana · querying Loki",
+    "search_dashboards": "Grafana · searching dashboards",
+    "get_cost_and_usage": "Billing · cost & usage",
+    "get_cost_forecast": "Billing · forecast",
+    "Agent": "Delegating to report-writer",
+    "Task": "Delegating to report-writer",
+}
+
+_DETAIL_KEYS = ("service_id", "name", "nrql", "query", "expr", "alarm_name",
+                "metric", "log_group_name", "prompt", "description", "title")
+
+
+def _feed_event(block: ToolUseBlock) -> dict:
+    """Compact, human-readable event for one tool call (label + short input hint)."""
+    short = block.name.rsplit("__", 1)[-1]                 # strip mcp__<server>__
+    label = _TOOL_LABELS.get(short) or short.replace("_", " ").capitalize()
+    detail = ""
+    inp = block.input if isinstance(block.input, dict) else {}
+    for k in _DETAIL_KEYS:
+        v = inp.get(k)
+        if isinstance(v, str) and v.strip():
+            detail = " ".join(v.split())[:90]
+            break
+    return {"type": "tool", "tool": short, "label": label, "detail": detail}
+
+
+def _emit(events: "asyncio.Queue | None", ev: dict) -> None:
+    if events is not None:
+        try:
+            events.put_nowait(ev)
+        except asyncio.QueueFull:
+            pass  # progress is best-effort; never let it stall the run
+
+
+async def _stream(question: str, opts: ClaudeAgentOptions,
+                  events: "asyncio.Queue | None" = None) -> tuple[dict, str | None]:
     """Drive one query() run and fold the stream into a reply.
 
     Reply precedence: report > diagnosis > text. Reports are captured via the
@@ -339,10 +402,34 @@ async def _stream(question: str, opts: ClaudeAgentOptions) -> tuple[dict, str | 
             for block in msg.content:
                 if isinstance(block, ToolUseBlock) and block.name.endswith("present_diagnosis"):
                     diagnosis = dict(block.input)
+                    _emit(events, {"type": "tool", "tool": "present_diagnosis",
+                                   "label": _TOOL_LABELS["present_diagnosis"], "detail": ""})
                 elif isinstance(block, ToolUseBlock) and block.name.endswith("save_report"):
                     saved_report_input = dict(block.input)
+                    _emit(events, {"type": "tool", "tool": "save_report",
+                                   "label": _TOOL_LABELS["save_report"], "detail": ""})
+                elif isinstance(block, ToolUseBlock):
+                    _emit(events, _feed_event(block))
+                elif isinstance(block, ThinkingBlock):
+                    t = " ".join((block.thinking or "").split())
+                    if t:
+                        _emit(events, {"type": "thinking", "text": t[:140]})
                 elif isinstance(block, TextBlock):
                     result_text = (result_text or "") + block.text
+        elif isinstance(msg, TaskProgressMessage):
+            # Subagent (report-writer) activity is only visible through these.
+            _emit(events, {"type": "agent",
+                           "label": (msg.description or "report-writer working…")[:90],
+                           "detail": msg.last_tool_name or ""})
+        elif isinstance(msg, SystemMessage) and getattr(msg, "subtype", "") == "thinking_tokens":
+            # Opus adaptive thinking exposes no text (signature-only blocks), but the
+            # CLI streams a live token estimate — surface it so the feed shows the
+            # model is reasoning and how hard. The UI updates one row in place.
+            try:
+                _emit(events, {"type": "reasoning",
+                               "tokens": int(msg.data.get("estimated_tokens", 0))})
+            except (AttributeError, TypeError, ValueError):
+                pass
         elif isinstance(msg, ResultMessage):
             session_id = getattr(msg, "session_id", None) or session_id
             if getattr(msg, "result", None):
@@ -370,13 +457,8 @@ async def _stream(question: str, opts: ClaudeAgentOptions) -> tuple[dict, str | 
     return {"kind": "text", "text": (result_text or "").strip() or "(no response)"}, session_id
 
 
-async def run(question: str, resume: str | None = None) -> tuple[dict, str | None]:
-    """Run one chat turn on the Agent SDK. Returns (reply, sdk_session_id).
-
-    reply kinds: "report" (downloadable report saved), "diagnosis", or "text".
-    Pass the returned session id back as `resume` to continue the conversation.
-    """
-    opts = ClaudeAgentOptions(
+def _chat_opts(resume: str | None) -> ClaudeAgentOptions:
+    return ClaudeAgentOptions(
         model=MODEL,
         system_prompt=SDK_SYSTEM,
         mcp_servers=_MCP_SERVERS,
@@ -387,10 +469,56 @@ async def run(question: str, resume: str | None = None) -> tuple[dict, str | Non
         tools=["Agent", "Task"],
         permission_mode="bypassPermissions",
         effort=EFFORT,
+        # Adaptive thinking: the model reasons between tool calls and those
+        # ThinkingBlocks feed the live "Investigating…" activity stream.
+        thinking={"type": "adaptive"},
         max_turns=14,
         resume=resume,
     )
-    return await _stream(question, opts)
+
+
+async def run(question: str, resume: str | None = None) -> tuple[dict, str | None]:
+    """Run one chat turn on the Agent SDK. Returns (reply, sdk_session_id).
+
+    reply kinds: "report" (downloadable report saved), "diagnosis", or "text".
+    Pass the returned session id back as `resume` to continue the conversation.
+    """
+    return await _stream(question, _chat_opts(resume))
+
+
+async def run_streaming(question: str, resume: str | None = None, on_done=None):
+    """Chat turn as an async iterator of progress events, ending with a `final` event.
+
+    The agent runs in its own task: if the consumer (SSE client) goes away, the run
+    still completes and `on_done(reply, sdk_session_id)` still fires — that callback
+    is where the caller persists the answer, so a dropped tab never loses it.
+    """
+    events: asyncio.Queue = asyncio.Queue(maxsize=1000)
+
+    async def _task():
+        try:
+            reply, sid = await _stream(question, _chat_opts(resume), events=events)
+            if on_done is not None:
+                try:
+                    on_done(reply, sid)
+                except Exception:
+                    pass  # persistence failure shouldn't kill the stream
+            events.put_nowait({"type": "final", "reply": reply, "sdk_session_id": sid})
+        except Exception as e:
+            events.put_nowait({"type": "error", "message": str(e)})
+
+    task = asyncio.create_task(_task())
+    try:
+        while True:
+            ev = await events.get()
+            yield ev
+            if ev["type"] in ("final", "error"):
+                break
+    finally:
+        # Consumer gone (disconnect) — do NOT cancel: _task keeps running so
+        # on_done still persists the reply, matching the blocking /chat guarantee.
+        if not task.done():
+            task.add_done_callback(lambda t: t.exception())  # retrieve to avoid warnings
 
 
 async def run_report(question: str, context: str = "") -> tuple[dict, str | None]:
